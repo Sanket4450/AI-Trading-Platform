@@ -42,47 +42,47 @@ export const API_OUTCOME_META: Record<string, ApiOutcomeMeta> = {
   success: {
     label: 'Succeeded',
     hint: 'Provider returned a valid response',
-    badgeClass: 'border-success/30 bg-success/10 text-success',
+    badgeClass: 'border-success/30 bg-success-soft text-success',
   },
   contract_error: {
     label: 'Invalid response',
     hint: 'The response arrived but did not match the documented contract',
-    badgeClass: 'border-destructive/30 bg-destructive/10 text-destructive',
+    badgeClass: 'border-destructive/30 bg-destructive-soft text-destructive',
   },
   auth_error: {
     label: 'Not authorised',
     hint: 'Credentials were rejected; a retry cannot help',
-    badgeClass: 'border-destructive/30 bg-destructive/10 text-destructive',
+    badgeClass: 'border-destructive/30 bg-destructive-soft text-destructive',
   },
   client_error: {
     label: 'Rejected',
     hint: 'The provider refused the request parameters',
-    badgeClass: 'border-warning/30 bg-warning/10 text-warning-strong',
+    badgeClass: 'border-warning/30 bg-warning-soft text-warning-strong',
   },
   throttled: {
     label: 'Rate limited',
     hint: 'Rate limit hit; the retry waits for the provider window',
-    badgeClass: 'border-warning/30 bg-warning/10 text-warning-strong',
+    badgeClass: 'border-warning/30 bg-warning-soft text-warning-strong',
   },
   server_error: {
     label: 'Provider error',
     hint: 'The provider failed; safe to retry with backoff',
-    badgeClass: 'border-destructive/30 bg-destructive/10 text-destructive',
+    badgeClass: 'border-destructive/30 bg-destructive-soft text-destructive',
   },
   timeout: {
     label: 'Timed out',
     hint: 'No response before the request timeout',
-    badgeClass: 'border-warning/30 bg-warning/10 text-warning-strong',
+    badgeClass: 'border-warning/30 bg-warning-soft text-warning-strong',
   },
   network_error: {
     label: 'Network failure',
     hint: 'The connection failed before any response arrived',
-    badgeClass: 'border-destructive/30 bg-destructive/10 text-destructive',
+    badgeClass: 'border-destructive/30 bg-destructive-soft text-destructive',
   },
   unknown: {
     label: 'Unclassified',
     hint: 'The failure did not match any known class',
-    badgeClass: 'border-muted/40 bg-muted/20 text-muted-foreground',
+    badgeClass: 'border-muted/40 bg-muted-soft text-muted-foreground',
   },
 };
 

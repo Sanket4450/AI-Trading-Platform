@@ -30,20 +30,20 @@ export function displayStatus(input: {
 export function statusTone(status: string): string {
   switch (status) {
     case 'Complete':
-      return 'border-success/30 bg-success/10 text-success';
+      return 'border-success/30 bg-success-soft text-success';
     case 'Verifying':
     case 'Fetching':
     case 'Queued':
-      return 'border-info/30 bg-info/10 text-info';
+      return 'border-info/30 bg-info-soft text-info';
     case 'Failed':
     case 'Stopped':
     case 'Needs review':
     case 'Missing':
-      return 'border-destructive/30 bg-destructive/10 text-destructive';
+      return 'border-destructive/30 bg-destructive-soft text-destructive';
     case 'Gaps · mismatch':
     case 'Stale':
-      return 'border-warning/30 bg-warning/10 text-warning-strong';
+      return 'border-warning/30 bg-warning-soft text-warning-strong';
     default:
-      return 'border-muted/30 bg-muted/10 text-muted-foreground';
+      return 'border-muted/30 bg-muted-soft text-muted-foreground';
   }
 }

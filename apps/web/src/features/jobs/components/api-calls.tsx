@@ -20,7 +20,7 @@ function OutcomeChips({ summary }: { summary: ApiCallSummary }) {
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      <Badge variant="outline" className="border-info/30 bg-info/10 text-info">
+      <Badge variant="outline" className="border-info/30 bg-info-soft text-info">
         {formatNumber(summary.total)} calls
       </Badge>
       {ordered.map((outcome) => {
@@ -31,7 +31,7 @@ function OutcomeChips({ summary }: { summary: ApiCallSummary }) {
           </Badge>
         );
       })}
-      <Badge variant="outline" className="border-border/70 bg-muted/30 text-muted-foreground">
+      <Badge variant="outline" className="border-border/70 bg-muted-soft text-muted-foreground">
         p95 {formatDuration(summary.p95LatencyMs)}
       </Badge>
     </div>

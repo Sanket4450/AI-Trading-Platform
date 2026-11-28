@@ -247,7 +247,7 @@ export function MultiSelectFilter({
               <span className="truncate">{triggerLabel}</span>
             </span>
             {values.length > 1 ? (
-              <span className="bg-primary/15 text-primary-strong rounded-full px-1.5 py-0.5 text-[10px] font-medium">
+              <span className="bg-primary-soft text-primary-strong rounded-full px-1.5 py-0.5 text-[10px] font-medium">
                 {values.length}
               </span>
             ) : (

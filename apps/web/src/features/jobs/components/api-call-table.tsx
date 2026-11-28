@@ -53,7 +53,7 @@ export function ApiCallTable({
             <TableRow key={call.id}>
               <TableCell>
                 <div className="flex items-start gap-2">
-                  <span className="border-border/70 bg-muted/40 text-muted-foreground mt-0.5 rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold">
+                  <span className="border-border/70 bg-muted-soft text-muted-foreground mt-0.5 rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold">
                     {call.method}
                   </span>
                   <div className="min-w-0">

@@ -28,7 +28,7 @@ export default async function LoginPage({
 
       <div className="relative w-full max-w-md">
         <header className="mb-7 flex items-center gap-3">
-          <span className="border-primary/30 bg-primary/10 text-primary-strong grid size-11 place-items-center rounded-xl border">
+          <span className="border-primary/30 bg-primary-soft text-primary-strong grid size-11 place-items-center rounded-xl border">
             <Activity className="size-5" />
           </span>
           <div>
@@ -51,7 +51,7 @@ export default async function LoginPage({
               </CardTitle>
               <Badge
                 variant="outline"
-                className="border-primary/30 bg-primary/10 text-primary-strong"
+                className="border-primary/30 bg-primary-soft text-primary-strong"
               >
                 {mode.toUpperCase()}
               </Badge>
@@ -60,7 +60,7 @@ export default async function LoginPage({
           </CardHeader>
           <CardContent>
             <LoginForm next={params.next} initialError={error} />
-            <div className="border-border/70 bg-muted/30 text-muted-foreground mt-6 space-y-2.5 rounded-lg border p-3 text-xs">
+            <div className="border-border/70 bg-muted-soft text-muted-foreground mt-6 space-y-2.5 rounded-lg border p-3 text-xs">
               <p className="flex items-start gap-2">
                 <ShieldCheck className="text-primary-strong mt-px size-4 shrink-0" />
                 <span>

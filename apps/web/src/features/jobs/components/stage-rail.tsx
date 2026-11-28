@@ -4,10 +4,10 @@ import { label } from '@/lib/labels';
 import { cn } from '@/lib/utils';
 
 const stageTones: Record<string, string> = {
-  succeeded: 'border-success/40 bg-success/10 text-success',
-  running: 'border-info/50 bg-info/10 text-info',
-  failed: 'border-destructive/50 bg-destructive/10 text-destructive',
-  skipped: 'border-border/70 bg-muted/10 text-muted-foreground',
+  succeeded: 'border-success/40 bg-success-soft text-success',
+  running: 'border-info/50 bg-info-soft text-info',
+  failed: 'border-destructive/50 bg-destructive-soft text-destructive',
+  skipped: 'border-border/70 bg-muted-soft text-muted-foreground',
   pending: 'border-border/60 bg-background/40 text-muted-foreground',
 };
 

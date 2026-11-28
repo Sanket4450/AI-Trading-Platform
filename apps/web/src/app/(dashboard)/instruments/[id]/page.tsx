@@ -190,10 +190,10 @@ export default async function InstrumentDetailPage({
               {detail.months.map((month) => {
                 const tone =
                   month.missing > 0
-                    ? 'border-destructive/30 bg-destructive/10 text-destructive'
+                    ? 'border-destructive/30 bg-destructive-soft text-destructive'
                     : month.partial > 0
-                      ? 'border-warning/30 bg-warning/10 text-warning-strong'
-                      : 'border-success/30 bg-success/10 text-success';
+                      ? 'border-warning/30 bg-warning-soft text-warning-strong'
+                      : 'border-success/30 bg-success-soft text-success';
                 return (
                   <div key={month.month} className={`rounded-lg border p-2 text-xs ${tone}`}>
                     <p className="font-mono">{month.month}</p>

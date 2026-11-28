@@ -17,7 +17,7 @@ export default function ServiceUnavailablePage() {
 
       <div className="relative w-full max-w-md">
         <div className="border-border/70 bg-card/80 rounded-xl border p-8 text-center shadow-2xl backdrop-blur">
-          <span className="border-primary/30 bg-primary/10 text-primary-strong mx-auto grid size-11 place-items-center rounded-xl border">
+          <span className="border-primary/30 bg-primary-soft text-primary-strong mx-auto grid size-11 place-items-center rounded-xl border">
             <ServerCrash className="size-5" />
           </span>
 

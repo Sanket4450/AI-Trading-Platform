@@ -86,9 +86,9 @@ export function AppShell({
           <ActionToast />
         </Suspense>
         <div className="mx-auto flex h-full w-full max-w-[1680px]">
-          <aside className="border-border/70 bg-sidebar/60 hidden w-64 shrink-0 overflow-y-auto border-r px-4 py-5 lg:flex lg:h-full lg:flex-col">
+          <aside className="border-sidebar-border bg-sidebar/60 text-sidebar-foreground hidden w-64 shrink-0 overflow-y-auto border-r px-4 py-5 lg:flex lg:h-full lg:flex-col">
             <Link href="/" className="flex items-center gap-3 px-2">
-              <span className="border-primary/30 bg-primary/10 text-primary-strong grid size-10 place-items-center rounded-xl border">
+              <span className="border-primary/30 bg-primary-soft text-primary-strong grid size-10 place-items-center rounded-xl border">
                 <Activity className="size-5" />
               </span>
               <span>
@@ -112,8 +112,8 @@ export function AppShell({
                     className={cn(
                       'flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors',
                       active
-                        ? 'border-primary/25 bg-primary/10 text-primary-strong border'
-                        : 'text-muted-foreground hover:bg-accent hover:text-foreground border border-transparent',
+                        ? 'border-primary/30 bg-primary-soft text-primary-strong border'
+                        : 'text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground border border-transparent',
                     )}
                   >
                     <Icon className="size-4" />
@@ -141,7 +141,7 @@ export function AppShell({
             <header className="border-border/70 bg-background/85 z-20 shrink-0 border-b backdrop-blur">
               <div className="flex items-center gap-3 px-4 py-4 sm:px-6">
                 <div className="flex min-w-0 flex-1 items-center gap-3">
-                  <span className="border-primary/30 bg-primary/10 text-primary-strong grid size-8 shrink-0 place-items-center rounded-lg border lg:hidden">
+                  <span className="border-primary/30 bg-primary-soft text-primary-strong grid size-8 shrink-0 place-items-center rounded-lg border lg:hidden">
                     <Activity className="size-4" />
                   </span>
                   <div className="min-w-0 flex-1">
@@ -165,7 +165,7 @@ export function AppShell({
                       aria-label={`Trading mode: ${mode}`}
                       className={cn(
                         badgeVariants({ variant: 'outline' }),
-                        'border-primary/30 bg-primary/10 text-primary-strong cursor-help uppercase',
+                        'border-primary/30 bg-primary-soft text-primary-strong cursor-help uppercase',
                       )}
                     >
                       {mode}
@@ -185,8 +185,8 @@ export function AppShell({
                       className={cn(
                         'whitespace-nowrap rounded-md px-2.5 py-1.5 text-xs',
                         active
-                          ? 'bg-primary/10 text-primary-strong'
-                          : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+                          ? 'bg-primary-soft text-primary-strong'
+                          : 'text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
                       )}
                     >
                       {item.label}

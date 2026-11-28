@@ -189,7 +189,7 @@ export default async function EvaluationRunPage({
         }
       />
 
-      <div className="border-info/30 bg-info/10 text-info mb-4 flex items-start gap-2 rounded-lg border px-3 py-2 text-xs">
+      <div className="border-info/30 bg-info-soft text-info mb-4 flex items-start gap-2 rounded-lg border px-3 py-2 text-xs">
         <FlaskConical className="mt-0.5 size-4 shrink-0" />
         <p>
           Research evaluation on stored candles. No order was sent. Prices are research signals,
@@ -272,7 +272,7 @@ export default async function EvaluationRunPage({
         />
         {run.note ? <p className="text-muted-foreground mt-3 text-sm">{run.note}</p> : null}
         {run.error ? (
-          <div className="border-destructive/30 bg-destructive/10 text-destructive mt-3 rounded-lg border p-2 text-xs">
+          <div className="border-destructive/30 bg-destructive-soft text-destructive mt-3 rounded-lg border p-2 text-xs">
             {errorMessage}
             {errorDay ? ` · ${errorDay}` : ''}
           </div>

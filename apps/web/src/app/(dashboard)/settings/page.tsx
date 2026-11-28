@@ -275,7 +275,7 @@ export default async function SettingsPage({
               actions={<SettingEditor setting={setting} />}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <code className="bg-muted/40 rounded-md px-2 py-1 font-mono text-xs">
+                <code className="bg-muted-soft rounded-md px-2 py-1 font-mono text-xs">
                   {JSON.stringify(setting.value)}
                 </code>
                 <Badge variant="outline" className="text-[10px]">
