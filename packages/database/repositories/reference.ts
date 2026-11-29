@@ -1030,6 +1030,7 @@ export async function getInstrumentsByIds(ids: string[]) {
     .where(inArray(instruments.id, ids));
 }
 
+/** An action is known once it is announced, confirmed or applied on its ex-date. */
 export async function hasConfirmedCorporateAction(
   instrumentId: string,
   exDate: string,
@@ -1041,7 +1042,7 @@ export async function hasConfirmedCorporateAction(
       and(
         eq(corporateActions.instrumentId, instrumentId),
         eq(corporateActions.exDate, exDate),
-        eq(corporateActions.status, 'confirmed'),
+        inArray(corporateActions.status, ['announced', 'confirmed', 'applied']),
       ),
     )
     .limit(1);

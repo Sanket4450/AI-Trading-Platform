@@ -2,15 +2,19 @@ import { describe, expect, it } from 'vitest';
 import {
   buildSessionWindow,
   candleEquals,
+  classifyCorporateActionGap,
   computeCoverageVerdict,
   dedupeCandles,
   displayStatus,
   expectedMinutes,
   fetchStatusFromRun,
   gapRuns,
+  inferPriceGranularity,
   isWithinSession,
+  matchCorporateActionFactor,
   missingMinutes,
   monthChunks,
+  toPreflightIssue,
   normalizeCandle,
   parseCandleTimestamp,
   issueDedupeKey,
@@ -289,6 +293,69 @@ describe('catalog and quality', () => {
     expect(issueDedupeKey(input)).not.toBe(
       issueDedupeKey({ ...input, scope: { ...input.scope, ruleId: 'DQ-002' } }),
     );
+  });
+});
+
+describe('corporate-action gap classification', () => {
+  it('matches discrete action factors and rejects ordinary moves', () => {
+    expect(matchCorporateActionFactor(0.5)).toBe(0.5);
+    expect(matchCorporateActionFactor(0.1)).toBe(0.1);
+    expect(matchCorporateActionFactor(2)).toBe(2);
+    expect(matchCorporateActionFactor(1.054)).toBeNull();
+    expect(matchCorporateActionFactor(1.062)).toBeNull();
+    expect(matchCorporateActionFactor(0.939)).toBeNull();
+  });
+
+  it('treats an action-like ratio well beyond the index as critical evidence', () => {
+    expect(
+      classifyCorporateActionGap({
+        stockGapPct: -50,
+        indexGapPct: 0,
+        impliedFactor: 0.5,
+      }),
+    ).toMatchObject({ classification: 'unconfirmed_action', matchedFactor: 0.5 });
+  });
+
+  it('treats a move explained by the index as a warning', () => {
+    expect(
+      classifyCorporateActionGap({
+        stockGapPct: -6.11,
+        indexGapPct: -5.04,
+        impliedFactor: 0.9389,
+      }),
+    ).toMatchObject({ classification: 'market_move', matchedFactor: null });
+  });
+
+  it('treats a stock-specific non-action move as a warning', () => {
+    expect(
+      classifyCorporateActionGap({
+        stockGapPct: 5.43,
+        indexGapPct: 0.73,
+        impliedFactor: 1.0543,
+      }),
+    ).toMatchObject({ classification: 'unexplained_move', matchedFactor: null });
+  });
+
+  it('infers a finer price granularity than the stored tick', () => {
+    expect(inferPriceGranularity([1488.95, 1488.9, 1489.05])).toBe(0.05);
+    expect(inferPriceGranularity([100, 100])).toBeNull();
+  });
+
+  it('joins a persisted row to the rule preflight flag', () => {
+    expect(
+      toPreflightIssue({
+        ruleId: 'DQ-027',
+        source: 'ingestion',
+        kind: 'provider_gap',
+        severity: 'critical',
+        tradingDate: '2026-09-01',
+        classification: 'provider_omission',
+      }),
+    ).toMatchObject({
+      ruleId: 'DQ-027',
+      blocksPreflightWhenCritical: true,
+      classification: 'provider_omission',
+    });
   });
 });
 

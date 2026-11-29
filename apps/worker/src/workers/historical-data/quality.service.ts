@@ -1,25 +1,33 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
+  addDays,
   buildSessionWindow,
+  classifyCorporateActionGap,
   computeCoverageVerdict,
   eachDate,
   deriveDataStatus,
   fetchStatusFromRun,
   gapSeverity,
+  HISTORY_START,
   istToday,
   type CalendarSessionRow,
   type SessionWindow,
 } from '@ai-trading/market-data';
 import {
   clearSystemIssues,
+  deleteAllCoverage,
   findProviderByCode,
   getCandleUpdatedAt,
+  getCoverageInRange,
   getCoverageInputs,
   getDailyAggregatesFromMinutes,
   getExistingCandles,
   getInstrumentListing,
   getInstrumentStatusCounters,
+  getIssueTradingDates,
+  getLatestFinishedJobByName,
+  getNifty50IndexInstruments,
   hasConfirmedCorporateAction,
   getInstrumentStatusRow,
   getInstrumentTickSize,
@@ -29,10 +37,12 @@ import {
   getPrimaryMappingCount,
   getSyncTargetInstruments,
   getTradingSessionsForRange,
+  syncInstrumentIssues,
+  syncSystemIssues,
   upsertCoverageBatch,
   upsertInstrumentStatus,
 } from '@ai-trading/database';
-import { recordIssue } from './issue-recorder.js';
+import { buildIssue, recordIssue } from './issue-recorder.js';
 
 @Injectable()
 export class QualityService {
@@ -149,14 +159,12 @@ export class QualityService {
   }): Promise<void> {
     const { instrumentId, providerId, date, session, verdict, stored, maxGap } = input;
 
-    // A recheck rebuilds the day's findings: clear what this pass owns, then
-    // raise whatever is still true.
-    await clearSystemIssues({
-      sources: ['validation'],
-      kinds: ['missing_bar', 'gap', 'coverage_shortfall', 'calendar_mismatch', 'partial_bar'],
-      instrumentId,
-      tradingDate: date,
-    });
+    // A recheck computes the current findings, then upserts them and removes only
+    // the rows that disappeared, so first_seen_at and occurrence_count survive.
+    const findings: ReturnType<typeof buildIssue>[] = [];
+    const add = (values: Parameters<typeof buildIssue>[0]) => {
+      findings.push(buildIssue(values));
+    };
 
     const scope = {
       tradingDate: date,
@@ -176,7 +184,7 @@ export class QualityService {
     };
 
     if (verdict.status === 'missing') {
-      await this.issue({
+      add({
         ...base,
         ruleId: 'DQ-003',
         severity: 'critical',
@@ -184,7 +192,7 @@ export class QualityService {
       });
     }
     if (verdict.missingBarCount > 0) {
-      await this.issue({
+      add({
         ...base,
         ruleId: 'DQ-001',
         severity: 'warning',
@@ -208,7 +216,7 @@ export class QualityService {
             maxAcceptedGapMinutes: maxGap,
           }) === 'critical',
       );
-      await this.issue({
+      add({
         ...base,
         ruleId: 'DQ-002',
         severity: critical ? 'critical' : 'warning',
@@ -221,7 +229,7 @@ export class QualityService {
       });
     }
     if (verdict.details.missingOpen || verdict.details.missingClose) {
-      await this.issue({
+      add({
         ...base,
         ruleId: 'DQ-006',
         severity: 'warning',
@@ -233,7 +241,7 @@ export class QualityService {
       });
     }
     if (stored.some((row) => !row.isFinal)) {
-      await this.issue({
+      add({
         ...base,
         ruleId: 'DQ-004',
         severity: 'info',
@@ -247,7 +255,7 @@ export class QualityService {
       const first = stored[0]!.candleStart;
       const last = stored[stored.length - 1]!.candleStart;
       if (first < session.open || last >= session.close) {
-        await this.issue({
+        add({
           ...base,
           ruleId: 'DQ-005',
           severity: 'critical',
@@ -259,6 +267,20 @@ export class QualityService {
         });
       }
     }
+
+    await syncSystemIssues({
+      sources: ['validation'],
+      kinds: [
+        'missing_bar',
+        'gap',
+        'coverage_shortfall',
+        'calendar_mismatch',
+        'partial_bar',
+      ],
+      instrumentId,
+      tradingDate: date,
+      findings,
+    });
   }
 
   /**
@@ -321,30 +343,87 @@ export class QualityService {
     });
   }
 
-  async qualityScan(options: { days?: number; full?: boolean } = {}) {
+  async qualityScan(
+    options: {
+      days?: number;
+      full?: boolean;
+      instrumentId?: string;
+    } = {},
+    shouldStop?: () => Promise<boolean>,
+  ) {
     const provider = await findProviderByCode('upstox');
     if (!provider) throw new Error('Upstox provider is not seeded');
     const latest = (await getLatestCompletedSession()) ?? istToday();
-    const days = options.full ? 1100 : (options.days ?? 10);
+    const days = options.full ? null : (options.days ?? 10);
     const from = new Date(`${latest}T00:00:00Z`);
-    from.setUTCDate(from.getUTCDate() - days);
-    const fromDate = from.toISOString().slice(0, 10);
-    const targets = await getSyncTargetInstruments();
+    if (days !== null) from.setUTCDate(from.getUTCDate() - days);
+    const fromDate = options.full
+      ? HISTORY_START
+      : from.toISOString().slice(0, 10);
+    const targets = options.instrumentId
+      ? [{ instrumentId: options.instrumentId }]
+      : await getSyncTargetInstruments();
 
     let scanned = 0;
+    let cancelled = false;
     for (const target of targets) {
+      if (shouldStop && (await shouldStop())) {
+        cancelled = true;
+        break;
+      }
       await this.recomputeCoverage(target.instrumentId, fromDate, latest);
-      await this.recomputeInstrumentStatus(target.instrumentId);
+      // Reconciliation must land before the projection is derived from it.
       await this.detectCorporateActionMismatch(
         target.instrumentId,
         fromDate,
         latest,
       );
+      await this.recomputeInstrumentStatus(target.instrumentId);
       await this.detectCoverageAge(target.instrumentId, latest);
       scanned += 1;
     }
-    await this.detectDuplicateMappings(provider.id);
-    return { scanned, from: fromDate, to: latest };
+    if (!cancelled && !options.instrumentId) {
+      await this.detectDuplicateMappings(provider.id);
+    }
+    return { scanned, from: fromDate, to: latest, cancelled };
+  }
+
+  /**
+   * Rebuilds coverage for every sync target. The full gap sweep uses this first
+   * so a day with no coverage row is not invisible to the sweep.
+   */
+  async rebuildCoverage(
+    from: string,
+    to: string,
+    options: {
+      skipDelete?: boolean;
+      shouldStop?: () => Promise<boolean>;
+      onProgress?: (progress: {
+        index: number;
+        total: number;
+        instrumentId: string;
+      }) => void;
+    } = {},
+  ) {
+    if (!options.skipDelete) await deleteAllCoverage();
+    const targets = await getSyncTargetInstruments();
+    let rebuilt = 0;
+    let cancelled = false;
+    for (const target of targets) {
+      if (options.shouldStop && (await options.shouldStop())) {
+        cancelled = true;
+        break;
+      }
+      await this.recomputeCoverage(target.instrumentId, from, to);
+      await this.recomputeInstrumentStatus(target.instrumentId);
+      rebuilt += 1;
+      options.onProgress?.({
+        index: rebuilt,
+        total: targets.length,
+        instrumentId: target.instrumentId,
+      });
+    }
+    return { rebuilt, total: targets.length, cancelled };
   }
 
   async detectCorporateActionMismatch(
@@ -352,49 +431,180 @@ export class QualityService {
     from: string,
     to: string,
   ) {
+    type DailyAggregate = Awaited<
+      ReturnType<typeof getDailyAggregatesFromMinutes>
+    >[number];
+
     const provider = await findProviderByCode('upstox');
     if (!provider) return 0;
-    await clearSystemIssues({
-      sources: ['reconciliation'],
-      kinds: ['corporate_action_mismatch'],
+
+    const indexInstruments = await getNifty50IndexInstruments();
+    const index = indexInstruments.length === 1 ? indexInstruments[0] : null;
+    // An index move is never a corporate action.
+    if (index?.id === instrumentId) {
+      await clearSystemIssues({
+        sources: ['reconciliation'],
+        kinds: ['corporate_action_mismatch'],
+        instrumentId,
+      });
+      return 0;
+    }
+
+    // A daily scan must not delete findings outside its window. Evaluate the
+    // window plus every date that already carries a finding.
+    const windowDates = new Set(eachDate(from, to));
+    const activeDates = await getIssueTradingDates({
       instrumentId,
+      source: 'reconciliation',
+      kind: 'corporate_action_mismatch',
     });
-    const rows = await getDailyAggregatesFromMinutes(instrumentId, from, to);
+    const candidateDates = [...new Set([...windowDates, ...activeDates])].sort();
+    if (candidateDates.length === 0) return 0;
+
+    const loadFrom = addDays(candidateDates[0]!, -10);
+    const loadTo = candidateDates.at(-1)!;
+    const rows = await getDailyAggregatesFromMinutes(
+      instrumentId,
+      loadFrom,
+      loadTo,
+    );
+    const byDate = new Map<string, DailyAggregate>(
+      rows.map((row) => [row.trading_date, row] as const),
+    );
+    const ordered = [...rows].sort((left, right) =>
+      left.trading_date.localeCompare(right.trading_date),
+    );
+    const previousByDate = new Map<string, DailyAggregate>();
+    for (let position = 1; position < ordered.length; position += 1) {
+      previousByDate.set(ordered[position]!.trading_date, ordered[position - 1]!);
+    }
+
+    const coverage = new Map(
+      (await getCoverageInRange([instrumentId], loadFrom, loadTo)).map(
+        (row) => [row.tradingDate, row] as const,
+      ),
+    );
+    const isComplete = (date: string) => {
+      const row = coverage.get(date);
+      return Boolean(row && row.expectedBars > 0 && row.storedBars === row.expectedBars);
+    };
+
+    const indexByDate = new Map<string, DailyAggregate>();
+    const indexCoverage = new Map<string, { expectedBars: number; storedBars: number }>();
+    if (index) {
+      for (const row of await getDailyAggregatesFromMinutes(
+        index.id,
+        loadFrom,
+        loadTo,
+      )) {
+        indexByDate.set(row.trading_date, row);
+      }
+      for (const row of await getCoverageInRange([index.id], loadFrom, loadTo)) {
+        indexCoverage.set(row.tradingDate, row);
+      }
+    }
+    const isIndexComplete = (date: string) => {
+      if (!index) return false;
+      const coverageRow = indexCoverage.get(date);
+      if (coverageRow) {
+        return coverageRow.storedBars === coverageRow.expectedBars;
+      }
+      return (indexByDate.get(date)?.bars ?? 0) > 0;
+    };
+
+    const syncDay = (
+      date: string,
+      dayFindings: ReturnType<typeof buildIssue>[],
+    ) =>
+      syncSystemIssues({
+        sources: ['reconciliation'],
+        kinds: ['corporate_action_mismatch'],
+        instrumentId,
+        tradingDate: date,
+        findings: dayFindings,
+      });
+
     let findings = 0;
-    for (let index = 1; index < rows.length; index += 1) {
-      const previous = rows[index - 1]!;
-      const current = rows[index]!;
+    for (const date of candidateDates) {
+      const current = byDate.get(date);
+      const previous = previousByDate.get(date);
+      const currentComplete = isComplete(date);
+      const previousComplete = previous ? isComplete(previous.trading_date) : false;
+
+      if (!current || !previous || !currentComplete || !previousComplete) {
+        // A window day without usable evidence no longer supports its finding.
+        // An active date outside the window is left alone rather than dropped.
+        if (windowDates.has(date)) await syncDay(date, []);
+        continue;
+      }
+
       const previousClose = Number(previous.close);
       const open = Number(current.open);
       if (
         !Number.isFinite(previousClose) ||
         !Number.isFinite(open) ||
         previousClose <= 0
-      )
-        continue;
-      const ratio = Math.abs(open / previousClose - 1);
-      if (ratio <= 0.05) continue;
-      if (
-        await hasConfirmedCorporateAction(instrumentId, current.trading_date)
       ) {
+        await syncDay(date, []);
         continue;
       }
-      await this.issue({
-        ruleId: 'DQ-020',
-        severity: 'critical',
-        providerId: provider.id,
-        instrumentId,
-        source: 'reconciliation',
-        scope: { tradingDate: current.trading_date },
-        payload: {
-          tradingDate: current.trading_date,
-          previousClose,
-          open,
-          impliedFactor: open / previousClose,
-          previousDate: previous.trading_date,
-          note: 'Confirm or dismiss the corporate action before the backtest preflight.',
-        },
+
+      const impliedFactor = open / previousClose;
+      const stockGapPct = (impliedFactor - 1) * 100;
+      if (Math.abs(stockGapPct) <= 5) {
+        await syncDay(date, []);
+        continue;
+      }
+      if (await hasConfirmedCorporateAction(instrumentId, date)) {
+        await syncDay(date, []);
+        continue;
+      }
+
+      const indexPrevious = indexByDate.get(previous.trading_date);
+      const indexCurrent = indexByDate.get(date);
+      const indexGapPct =
+        indexPrevious &&
+        indexCurrent &&
+        isIndexComplete(previous.trading_date) &&
+        isIndexComplete(date)
+          ? (Number(indexCurrent.open) / Number(indexPrevious.close) - 1) * 100
+          : null;
+      const decision = classifyCorporateActionGap({
+        stockGapPct,
+        indexGapPct,
+        impliedFactor,
       });
+
+      await syncDay(date, [
+        buildIssue({
+          ruleId: 'DQ-020',
+          severity:
+            decision.classification === 'unconfirmed_action' ? 'critical' : 'warning',
+          providerId: provider.id,
+          instrumentId,
+          source: 'reconciliation',
+          scope: { tradingDate: date },
+          payload: {
+            tradingDate: date,
+            previousDate: previous.trading_date,
+            previousClose,
+            open,
+            impliedFactor,
+            stockGapPct: Number(stockGapPct.toFixed(4)),
+            indexSymbol: index?.symbol ?? null,
+            indexGapPct: indexGapPct === null ? null : Number(indexGapPct.toFixed(4)),
+            excessGapPct: Number(decision.excessGapPct.toFixed(4)),
+            matchedActionFactor: decision.matchedFactor,
+            classification: decision.classification,
+            note:
+              decision.classification === 'unconfirmed_action'
+                ? 'Confirm or dismiss the corporate action before the backtest preflight.'
+                : decision.classification === 'market_move'
+                  ? 'The move is explained by the index; retained as review evidence only.'
+                  : 'The move is not action-like; retained as a warning until reviewed.',
+          },
+        }),
+      ]);
       findings += 1;
     }
     return findings;
@@ -404,27 +614,30 @@ export class QualityService {
     const targets = await getSyncTargetInstruments();
     let findings = 0;
     for (const target of targets) {
-      await clearSystemIssues({
-        sources: ['reconciliation'],
-        kinds: ['duplicate_mapping'],
-        instrumentId: target.instrumentId,
-      });
       const count = await getPrimaryMappingCount(
         target.instrumentId,
         providerId,
       );
-      if (count > 1) {
-        await this.issue({
-          ruleId: 'DQ-025',
-          severity: 'warning',
-          providerId,
-          instrumentId: target.instrumentId,
-          source: 'reconciliation',
-          scope: {},
-          payload: { primaryMappings: count },
-        });
-        findings += 1;
-      }
+      await syncInstrumentIssues({
+        sources: ['reconciliation'],
+        kinds: ['duplicate_mapping'],
+        instrumentId: target.instrumentId,
+        findings:
+          count > 1
+            ? [
+                buildIssue({
+                  ruleId: 'DQ-025',
+                  severity: 'warning',
+                  providerId,
+                  instrumentId: target.instrumentId,
+                  source: 'reconciliation',
+                  scope: {},
+                  payload: { primaryMappings: count },
+                }),
+              ]
+            : [],
+      });
+      if (count > 1) findings += 1;
     }
     return findings;
   }
@@ -435,28 +648,84 @@ export class QualityService {
     const candleUpdatedAt = await getCandleUpdatedAt(instrumentId, date);
     if (!candleUpdatedAt) return false;
     const statusRow = await getInstrumentStatusRow(instrumentId);
-    await clearSystemIssues({
+    const stale =
+      !statusRow?.computedAt || statusRow.computedAt < candleUpdatedAt;
+    await syncSystemIssues({
       sources: ['reconciliation'],
       kinds: ['stale_coverage'],
       instrumentId,
       tradingDate: date,
+      findings: stale
+        ? [
+            buildIssue({
+              ruleId: 'DQ-024',
+              severity: 'info',
+              providerId: provider.id,
+              instrumentId,
+              source: 'reconciliation',
+              scope: { tradingDate: date },
+              payload: {
+                tradingDate: date,
+                candleUpdatedAt: candleUpdatedAt.toISOString(),
+                computedAt: statusRow?.computedAt?.toISOString() ?? null,
+              },
+            }),
+          ]
+        : [],
     });
-    if (statusRow?.computedAt && statusRow.computedAt >= candleUpdatedAt)
-      return false;
-    await this.issue({
-      ruleId: 'DQ-024',
-      severity: 'info',
-      providerId: provider.id,
-      instrumentId,
-      source: 'reconciliation',
-      scope: { tradingDate: date },
-      payload: {
-        tradingDate: date,
-        candleUpdatedAt: candleUpdatedAt.toISOString(),
-        computedAt: statusRow?.computedAt?.toISOString() ?? null,
+    return stale;
+  }
+
+  /**
+   * Raises one system-level warning per scheduled job whose last finished run is
+   * older than its window. Weekend gaps are covered by the default thresholds.
+   */
+  async detectScheduleHealth() {
+    const checks = [
+      {
+        jobName: 'quality-scan',
+        maxHours: this.config.get<number>('SCHEDULE_QUALITY_SCAN_MAX_HOURS', 78),
       },
+      {
+        jobName: 'historical-finalize',
+        maxHours: this.config.get<number>('SCHEDULE_FINALIZE_MAX_HOURS', 80),
+      },
+      {
+        jobName: 'coverage-recompute',
+        maxHours: this.config.get<number>(
+          'SCHEDULE_COVERAGE_RECOMPUTE_MAX_HOURS',
+          80,
+        ),
+      },
+    ];
+    await clearSystemIssues({
+      sources: ['reconciliation'],
+      kinds: ['schedule_stale'],
     });
-    return true;
+    let findings = 0;
+    for (const check of checks) {
+      const last = await getLatestFinishedJobByName(check.jobName);
+      const ageHours = last?.finishedAt
+        ? (Date.now() - last.finishedAt.getTime()) / 3_600_000
+        : null;
+      if (ageHours !== null && ageHours <= check.maxHours) continue;
+      await this.issue({
+        ruleId: 'DQ-028',
+        severity: 'warning',
+        providerId: null,
+        instrumentId: null,
+        source: 'reconciliation',
+        scope: { jobName: check.jobName },
+        payload: {
+          jobName: check.jobName,
+          lastFinishedAt: last?.finishedAt?.toISOString() ?? null,
+          ageHours: ageHours === null ? null : Math.round(ageHours),
+          thresholdHours: check.maxHours,
+        },
+      });
+      findings += 1;
+    }
+    return findings;
   }
 
   async detectStaleIngestion() {
@@ -466,44 +735,49 @@ export class QualityService {
     const staleHours = this.config.get<number>('DATA_QUALITY_STALE_HOURS', 24);
     let findings = 0;
     for (const target of targets) {
-      await clearSystemIssues({
-        sources: ['reconciliation'],
-        kinds: ['stale_ingestion'],
-        instrumentId: target.instrumentId,
-      });
       const lastSuccess = await getLastSuccessfulJobForInstrument(
         target.instrumentId,
       );
+      let instrumentFindings: ReturnType<typeof buildIssue>[] = [];
       if (!lastSuccess?.finishedAt) {
-        await this.issue({
-          ruleId: 'DQ-021',
-          severity: 'warning',
-          providerId: provider.id,
-          instrumentId: target.instrumentId,
-          source: 'reconciliation',
-          scope: {},
-          payload: { reason: 'no successful ingestion' },
-        });
-        findings += 1;
-        continue;
+        instrumentFindings = [
+          buildIssue({
+            ruleId: 'DQ-021',
+            severity: 'warning',
+            providerId: provider.id,
+            instrumentId: target.instrumentId,
+            source: 'reconciliation',
+            scope: {},
+            payload: { reason: 'no successful ingestion' },
+          }),
+        ];
+      } else {
+        const ageHours =
+          (Date.now() - lastSuccess.finishedAt.getTime()) / 3_600_000;
+        if (ageHours > staleHours) {
+          instrumentFindings = [
+            buildIssue({
+              ruleId: 'DQ-021',
+              severity: 'warning',
+              providerId: provider.id,
+              instrumentId: target.instrumentId,
+              source: 'reconciliation',
+              scope: {},
+              payload: {
+                ageHours: Math.round(ageHours),
+                lastSuccessAt: lastSuccess.finishedAt.toISOString(),
+              },
+            }),
+          ];
+        }
       }
-      const ageHours =
-        (Date.now() - lastSuccess.finishedAt.getTime()) / 3_600_000;
-      if (ageHours > staleHours) {
-        await this.issue({
-          ruleId: 'DQ-021',
-          severity: 'warning',
-          providerId: provider.id,
-          instrumentId: target.instrumentId,
-          source: 'reconciliation',
-          scope: {},
-          payload: {
-            ageHours: Math.round(ageHours),
-            lastSuccessAt: lastSuccess.finishedAt.toISOString(),
-          },
-        });
-        findings += 1;
-      }
+      await syncInstrumentIssues({
+        sources: ['reconciliation'],
+        kinds: ['stale_ingestion'],
+        instrumentId: target.instrumentId,
+        findings: instrumentFindings,
+      });
+      if (instrumentFindings.length > 0) findings += 1;
     }
     return findings;
   }

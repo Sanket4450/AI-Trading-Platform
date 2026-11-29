@@ -91,7 +91,18 @@ const db = vi.hoisted(() => {
       findProviderByCode: mockFn(async () => ({ id: 'provider-1' })),
       findProviderMapping: mockFn(async () => state.mapping),
       finishJobRunTracking: mockFn(async () => null),
+      getCandleStartFingerprint: mockFn(async () => null),
       getCandleUpdatedAt: mockFn(async () => null),
+      getCoverageInRange: mockFn(
+        async (): Promise<
+          {
+            instrumentId: string;
+            tradingDate: string;
+            expectedBars: number;
+            storedBars: number;
+          }[]
+        > => [],
+      ),
       getCoverageInputs: mockFn(async () => []),
       getDailyAggregatesFromMinutes: mockFn(async () => []),
       getExistingCandles: mockFn(async () => []),
@@ -128,6 +139,7 @@ const db = vi.hoisted(() => {
       getLatestCompletedSession: mockFn(async () => '2026-11-21'),
       getPrimaryMappingCount: mockFn(async () => 1),
       getSyncTargetInstruments: mockFn(async () => []),
+      getSystemIssueByDedupeKey: mockFn(async () => null),
       getTradingCalendarRow: mockFn(async () => null),
       getTradingSessionsForRange: mockFn(async () => []),
       hasConfirmedCorporateAction: mockFn(async () => false),
@@ -228,6 +240,42 @@ describe('historical backfill fetch status', () => {
     expect(db.module.closeJobRun).toHaveBeenCalled();
     expect(db.module.upsertInstrumentStatus).toHaveBeenCalledWith(
       expect.objectContaining({ fetchStatus: 'fetched', instrumentId: 'instrument-1' }),
+    );
+  });
+
+  it('classifies a still-short day after an operator refresh', async () => {
+    const shortDay = {
+      instrumentId: 'instrument-1',
+      tradingDate: '2026-01-05',
+      expectedBars: 375,
+      storedBars: 330,
+    };
+    db.module.getCoverageInRange
+      .mockResolvedValueOnce([shortDay])
+      .mockResolvedValueOnce([shortDay]);
+    const { ingestion } = harness();
+
+    const result = await ingestion.runInstrumentBackfill(payload);
+
+    expect(result).toMatchObject({
+      gapRepair: {
+        attempted: 1,
+        repaired: 0,
+        unrepaired: 1,
+        permanent: 0,
+      },
+    });
+    expect(db.module.upsertSystemIssue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'provider_gap',
+        payload: expect.objectContaining({
+          ruleId: 'DQ-027',
+          repair: expect.objectContaining({
+            identicalRefetch: true,
+            classification: 'retry',
+          }),
+        }),
+      }),
     );
   });
 

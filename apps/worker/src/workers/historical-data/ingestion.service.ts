@@ -13,6 +13,7 @@ import {
   dedupeCandles,
   fetchStatusFromRun,
   HISTORY_START,
+  inferPriceGranularity,
   istToday,
   istTradingDate,
   issueDedupeKey,
@@ -33,6 +34,7 @@ import {
   deleteAllCoverage,
   findProviderByCode,
   findProviderMapping,
+  getCandleStartFingerprint,
   getCoverageInRange,
   getIncompleteSessionTargets,
   getInstrumentTickSize,
@@ -220,6 +222,24 @@ export class IngestionService {
     });
 
     const chunks = monthChunks(from, to);
+    const coverageBefore = new Map<
+      string,
+      { storedBars: number; expectedBars: number; fingerprint: string | null }
+    >();
+    for (const row of await getCoverageInRange([instrumentId], from, to)) {
+      coverageBefore.set(row.tradingDate, {
+        storedBars: row.storedBars,
+        expectedBars: row.expectedBars,
+        fingerprint:
+          row.storedBars < row.expectedBars
+            ? await getCandleStartFingerprint(instrumentId, row.tradingDate)
+            : null,
+      });
+    }
+    const permanentAfter = this.config.get<number>(
+      'GAP_REPAIR_PERMANENT_ATTEMPTS',
+      3,
+    );
     let fetched = 0;
     let written = 0;
     let rejected = 0;
@@ -378,6 +398,18 @@ export class IngestionService {
           : null,
     });
     await this.quality.recomputeCoverage(instrumentId, from, to);
+    let gapRepair = { attempted: 0, repaired: 0, unrepaired: 0, permanent: 0 };
+    if (!cancelled && failedChunks === 0) {
+      gapRepair = await this.classifyShortDays({
+        providerId: provider.id,
+        instrumentId,
+        from,
+        to,
+        before: coverageBefore,
+        permanentAfter,
+      });
+    }
+    await updateJobRun(jobRunId, { result: { ...result, gapRepair } });
     await this.quality.recomputeInstrumentStatus(instrumentId);
     this.tracking.completeStage(jobRunId, 'finalize', cancelled ? 'skipped' : 'completed', {
       fetched,
@@ -385,8 +417,9 @@ export class IngestionService {
       rejected,
       skippedChunks,
       failedChunks,
+      gapRepair,
     });
-    return result;
+    return { ...result, gapRepair };
   }
 
   /**
@@ -478,6 +511,10 @@ export class IngestionService {
     const tickSize = Number(await getInstrumentTickSize(input.instrumentId));
     const normalized: NormalizedCandle[] = [];
     let rejected = 0;
+    const misaligned = new Map<
+      string,
+      { count: number; sample: unknown[]; closes: number[] }
+    >();
 
     for (const candle of parsed.data.candles) {
       let tradingDate: string;
@@ -538,24 +575,38 @@ export class IngestionService {
       }
       const validation = validateNormalizedCandle(result.row, tickSize);
       if (!validation.ok && validation.reason === 'invalid_price') {
-        await this.issue({
-          ruleId: 'DQ-011',
-          severity: 'warning',
-          providerId: input.providerId,
-          instrumentId: input.instrumentId,
-          source: 'validation',
-          scope: { tickSize },
-          payload: {
-            tradingDate,
-            windowStart: session.open.toISOString(),
-            windowEnd: session.close.toISOString(),
-            message: validation.error,
-            tuple: candle,
-            tickSize,
-          },
-        });
+        const entry = misaligned.get(tradingDate) ?? {
+          count: 0,
+          sample: candle,
+          closes: [],
+        };
+        entry.count += 1;
+        if (entry.closes.length < 50) entry.closes.push(Number(result.row.close));
+        misaligned.set(tradingDate, entry);
       }
       normalized.push(result.row);
+    }
+
+    for (const [tradingDate, entry] of misaligned) {
+      const observedGranularity = inferPriceGranularity(entry.closes);
+      await this.issue({
+        ruleId: 'DQ-011',
+        severity: 'warning',
+        providerId: input.providerId,
+        instrumentId: input.instrumentId,
+        source: 'validation',
+        scope: { tradingDate, tickSize },
+        payload: {
+          tradingDate,
+          misalignedBars: entry.count,
+          sample: entry.sample,
+          tickSize,
+          observedGranularity,
+          tickSizeSuspected:
+            observedGranularity !== null && observedGranularity < tickSize,
+          message: `Prices are not aligned to tick ${tickSize}.`,
+        },
+      });
     }
 
     const deduped = dedupeCandles(normalized);
@@ -798,6 +849,140 @@ export class IngestionService {
     return result;
   }
 
+  /**
+   * Classifies a still-short day as a retry or a permanent provider omission and
+   * clears the row once the day is complete. Shared by the full sweep and by an
+   * operator refresh so both produce the same evidence.
+   */
+  private async classifyProviderGap(input: {
+    providerId: string;
+    instrumentId: string;
+    date: string;
+    beforeBars: number | undefined;
+    afterBars: number;
+    beforeFingerprint: string | null;
+    afterFingerprint: string | null;
+    expectedBars: number;
+    permanentAfter: number;
+  }): Promise<'repaired' | 'unrepaired' | 'permanent'> {
+    if (input.afterBars >= input.expectedBars) {
+      await clearSystemIssues({
+        sources: ['ingestion'],
+        kinds: ['provider_gap'],
+        instrumentId: input.instrumentId,
+        tradingDate: input.date,
+      });
+      return 'repaired';
+    }
+
+    const identical =
+      input.beforeFingerprint !== null && input.afterFingerprint !== null
+        ? input.beforeFingerprint === input.afterFingerprint
+        : input.beforeBars === input.afterBars;
+    const key = issueKey({
+      ruleId: 'DQ-027',
+      source: 'ingestion',
+      providerId: input.providerId,
+      instrumentId: input.instrumentId,
+      scope: { tradingDate: input.date },
+    });
+    const prior = await getSystemIssueByDedupeKey(key);
+    const priorRepair = (
+      prior?.payload as
+        | { repair?: { consecutiveIdentical?: number } }
+        | null
+        | undefined
+    )?.repair;
+    const consecutiveIdentical = identical
+      ? (priorRepair?.consecutiveIdentical ?? 0) + 1
+      : 0;
+    const permanent = consecutiveIdentical >= input.permanentAfter;
+
+    await this.issue({
+      ruleId: 'DQ-027',
+      severity: permanent ? 'critical' : 'warning',
+      providerId: input.providerId,
+      instrumentId: input.instrumentId,
+      source: 'ingestion',
+      scope: { tradingDate: input.date },
+      payload: {
+        tradingDate: input.date,
+        from: input.date,
+        to: input.date,
+        expectedBars: input.expectedBars,
+        storedBars: input.afterBars,
+        missingBars: input.expectedBars - input.afterBars,
+        fingerprint: input.afterFingerprint,
+        repair: {
+          attempts: (prior?.occurrenceCount ?? 0) + 1,
+          identicalRefetch: identical,
+          consecutiveIdentical,
+          classification: permanent ? 'provider_omission' : 'retry',
+          lastCheckedAt: new Date().toISOString(),
+        },
+      },
+    });
+    return permanent ? 'permanent' : 'unrepaired';
+  }
+
+  private async classifyShortDays(input: {
+    providerId: string;
+    instrumentId: string;
+    from: string;
+    to: string;
+    before: Map<
+      string,
+      { storedBars: number; expectedBars: number; fingerprint: string | null }
+    >;
+    permanentAfter: number;
+  }) {
+    const after = await getCoverageInRange(
+      [input.instrumentId],
+      input.from,
+      input.to,
+    );
+    const afterByDate = new Map(after.map((row) => [row.tradingDate, row]));
+    const dates = new Set<string>();
+    for (const [date, row] of input.before) {
+      if (row.storedBars < row.expectedBars) dates.add(date);
+    }
+    for (const row of after) {
+      if (row.storedBars < row.expectedBars) dates.add(row.tradingDate);
+    }
+
+    let attempted = 0;
+    let repaired = 0;
+    let unrepaired = 0;
+    let permanent = 0;
+    for (const date of dates) {
+      const afterRow = afterByDate.get(date);
+      if (!afterRow) continue;
+      attempted += 1;
+      const beforeRow = input.before.get(date);
+      const outcome = await this.classifyProviderGap({
+        providerId: input.providerId,
+        instrumentId: input.instrumentId,
+        date,
+        beforeBars: beforeRow?.storedBars,
+        afterBars: afterRow.storedBars,
+        beforeFingerprint: beforeRow?.fingerprint ?? null,
+        afterFingerprint: await getCandleStartFingerprint(
+          input.instrumentId,
+          date,
+        ),
+        expectedBars: afterRow.expectedBars,
+        permanentAfter: input.permanentAfter,
+      });
+      if (outcome === 'repaired') {
+        repaired += 1;
+      } else {
+        unrepaired += 1;
+        if (outcome === 'permanent') permanent += 1;
+      }
+    }
+    return { attempted, repaired, unrepaired, permanent };
+  }
+
   async historicalFinalize(jobRunId: string, payload: Record<string, unknown> = {}) {
     await updateJobRun(jobRunId, {
       status: 'running',
@@ -831,16 +1016,107 @@ export class IngestionService {
 
     const fullSweep = payload.scope === 'full' || payload.full === true;
     const sweepLimit = this.config.get<number>('GAP_SWEEP_MAX_TARGETS', 5000);
+    const maxPages = Math.max(
+      1,
+      this.config.get<number>('GAP_SWEEP_MAX_PAGES', 4),
+    );
+    const requestedAttempts = Number(payload.attempts ?? 1);
+    const attemptsPerGap = Number.isFinite(requestedAttempts)
+      ? Math.min(5, Math.max(1, Math.trunc(requestedAttempts)))
+      : 1;
+    const cooldownDays = this.config.get<number>(
+      'GAP_SWEEP_OMISSION_COOLDOWN_DAYS',
+      30,
+    );
+    const skipOmittedSince =
+      fullSweep && cooldownDays > 0
+        ? new Date(Date.now() - cooldownDays * 86_400_000).toISOString()
+        : undefined;
     const from = fullSweep
       ? typeof payload.from === 'string'
         ? payload.from
         : HISTORY_START
       : await this.finalizeWindowStart(latest);
-    const gaps = await getIncompleteSessionTargets(from, latest, {
-      includeMissingRows: !fullSweep,
-      ...(fullSweep ? { limit: sweepLimit } : {}),
-    });
-    const possiblyTruncated = fullSweep && gaps.length >= sweepLimit;
+
+    let coverageRebuild: {
+      rebuilt: number;
+      total: number;
+      cancelled: boolean;
+    } | null = null;
+    if (fullSweep && payload.rebuildCoverage !== false) {
+      // A coverage rebuild always covers the full target window; `from` only scopes the sweep.
+      coverageRebuild = await this.quality.rebuildCoverage(HISTORY_START, latest, {
+        shouldStop: () => this.isCancelled(jobRunId),
+        onProgress: (progress) =>
+          this.tracking.progress(jobRunId, 'prepare', {
+            phase: 'coverage-rebuild',
+            ...progress,
+          }),
+      });
+      if (coverageRebuild.cancelled) {
+        const result = {
+          scope: 'full',
+          from,
+          to: latest,
+          cancelled: true,
+          coverageRebuild,
+          instruments: 0,
+          gaps: 0,
+          attempted: 0,
+          repaired: 0,
+          unrepaired: 0,
+          permanent: 0,
+          failed: 0,
+          partial: true,
+          rowsWritten: 0,
+        };
+        this.tracking.completeStage(jobRunId, 'prepare', 'skipped', {
+          reason: 'cancelled',
+          coverageRebuild,
+        });
+        await updateJobRun(jobRunId, {
+          status: 'cancelled',
+          finishedAt: new Date(),
+          result,
+        });
+        return result;
+      }
+    }
+
+    type GapRow = Awaited<ReturnType<typeof getIncompleteSessionTargets>>[number];
+    const gaps: GapRow[] = [];
+    const configuredAfter =
+      typeof payload.afterTradingDate === 'string' &&
+      typeof payload.afterInstrumentId === 'string'
+        ? {
+            tradingDate: payload.afterTradingDate,
+            instrumentId: payload.afterInstrumentId,
+          }
+        : undefined;
+    let after = configuredAfter;
+    let page = 0;
+    let more = false;
+    do {
+      const pageRows = await getIncompleteSessionTargets(from, latest, {
+        includeMissingRows: !fullSweep,
+        ...(fullSweep ? { limit: sweepLimit } : {}),
+        ...(after ? { after } : {}),
+        ...(skipOmittedSince ? { skipOmittedSince } : {}),
+      });
+      gaps.push(...pageRows);
+      page += 1;
+      more = fullSweep && pageRows.length >= sweepLimit;
+      if (pageRows.length > 0) {
+        const last = pageRows.at(-1)!;
+        after = {
+          tradingDate: last.trading_date,
+          instrumentId: last.instrument_id,
+        };
+      }
+    } while (more && page < maxPages);
+
+    const possiblyTruncated = more;
+    const nextCursor = possiblyTruncated && after ? after : null;
     const targets = new Map<string, { symbol: string; dates: string[] }>();
     for (const gap of gaps) {
       const entry = targets.get(gap.instrument_id) ?? {
@@ -850,7 +1126,10 @@ export class IngestionService {
       entry.dates.push(gap.trading_date);
       targets.set(gap.instrument_id, entry);
     }
-    const permanentAfter = this.config.get<number>('GAP_REPAIR_PERMANENT_ATTEMPTS', 3);
+    const permanentAfter = this.config.get<number>(
+      'GAP_REPAIR_PERMANENT_ATTEMPTS',
+      3,
+    );
     let instruments = 0;
     let rowsWritten = 0;
     let attempted = 0;
@@ -859,89 +1138,88 @@ export class IngestionService {
     let permanent = 0;
     let failed = 0;
     let processed = 0;
+    let cancelled = false;
     this.tracking.completeStage(jobRunId, 'prepare', 'completed', {
       instruments: targets.size,
       gaps: gaps.length,
       from,
       to: latest,
       scope: fullSweep ? 'full' : 'recent',
-      ...(possiblyTruncated ? { truncatedAt: sweepLimit } : {}),
+      attemptsPerGap,
+      ...(coverageRebuild ? { coverageRebuild } : {}),
+      ...(possiblyTruncated
+        ? { truncatedAt: sweepLimit, nextCursor }
+        : {}),
     });
     this.tracking.enterStage(jobRunId, 'repair');
     for (const [instrumentId, entry] of targets) {
+      if (await this.isCancelled(jobRunId)) {
+        cancelled = true;
+        break;
+      }
       const mapping = await findProviderMapping(instrumentId, provider.id);
       if (!mapping) continue;
       let instrumentRepairs = 0;
       for (const [index, date] of entry.dates.entries()) {
+        if (await this.isCancelled(jobRunId)) {
+          cancelled = true;
+          break;
+        }
         try {
-          const before = (await getCoverageInRange([instrumentId], date, date))[0];
-          const result = await this.runChunk({
-            jobRunId,
-            providerId: provider.id,
-            instrumentId,
-            externalKey: mapping.externalKey,
-            from: date,
-            to: date,
-            chunkIndex: index,
-            chunkCount: entry.dates.length,
-            mode: 'force',
-          });
-          rowsWritten += result.written;
-          attempted += 1;
-          instrumentRepairs += 1;
-          await this.quality.recomputeCoverage(instrumentId, date, date);
-          const after = (await getCoverageInRange([instrumentId], date, date))[0];
+          let outcome: 'repaired' | 'unrepaired' | 'permanent' = 'unrepaired';
+          for (let attempt = 1; attempt <= attemptsPerGap; attempt += 1) {
+            if (await this.isCancelled(jobRunId)) {
+              cancelled = true;
+              break;
+            }
+            const before = (await getCoverageInRange([instrumentId], date, date))[0];
+            const beforeFingerprint = before
+              ? await getCandleStartFingerprint(instrumentId, date)
+              : null;
+            const result = await this.runChunk({
+              jobRunId,
+              providerId: provider.id,
+              instrumentId,
+              externalKey: mapping.externalKey,
+              from: date,
+              to: date,
+              chunkIndex: index,
+              chunkCount: entry.dates.length,
+              mode: 'force',
+            });
+            rowsWritten += result.written;
+            attempted += 1;
+            instrumentRepairs += 1;
+            await this.quality.recomputeCoverage(instrumentId, date, date);
+            const after = (await getCoverageInRange([instrumentId], date, date))[0];
 
-          if (after && after.storedBars < after.expectedBars) {
-            unrepaired += 1;
-            const identical = before?.storedBars === after.storedBars;
-            const key = issueKey({
-              ruleId: 'DQ-027',
-              source: 'ingestion',
+            if (!after) {
+              outcome = 'unrepaired';
+              break;
+            }
+            const afterFingerprint = await getCandleStartFingerprint(
+              instrumentId,
+              date,
+            );
+            outcome = await this.classifyProviderGap({
               providerId: provider.id,
               instrumentId,
-              scope: { tradingDate: date },
+              date,
+              beforeBars: before?.storedBars,
+              afterBars: after.storedBars,
+              beforeFingerprint,
+              afterFingerprint,
+              expectedBars: after.expectedBars,
+              permanentAfter,
             });
-            const prior = await getSystemIssueByDedupeKey(key);
-            const priorRepair = (prior?.payload as {
-              repair?: { consecutiveIdentical?: number };
-            } | null)?.repair;
-            const consecutiveIdentical = identical
-              ? (priorRepair?.consecutiveIdentical ?? 0) + 1
-              : 0;
-            const isPermanent = consecutiveIdentical >= permanentAfter;
-            if (isPermanent) permanent += 1;
-            await this.issue({
-              ruleId: 'DQ-027',
-              severity: isPermanent ? 'critical' : 'warning',
-              providerId: provider.id,
-              instrumentId,
-              source: 'ingestion',
-              scope: { tradingDate: date },
-              payload: {
-                tradingDate: date,
-                from: date,
-                to: date,
-                expectedBars: after.expectedBars,
-                storedBars: after.storedBars,
-                missingBars: after.expectedBars - after.storedBars,
-                repair: {
-                  attempts: (prior?.occurrenceCount ?? 0) + 1,
-                  identicalRefetch: identical,
-                  consecutiveIdentical,
-                  classification: isPermanent ? 'provider_omission' : 'retry',
-                  lastCheckedAt: new Date().toISOString(),
-                },
-              },
-            });
-          } else {
+            if (outcome !== 'unrepaired') break;
+          }
+          if (cancelled) break;
+          if (outcome === 'repaired') {
             repaired += 1;
-            await clearSystemIssues({
-              sources: ['ingestion'],
-              kinds: ['provider_gap'],
-              instrumentId,
-              tradingDate: date,
-            });
+          } else {
+            unrepaired += 1;
+            if (outcome === 'permanent') permanent += 1;
           }
         } catch (error) {
           failed += 1;
@@ -992,8 +1270,9 @@ export class IngestionService {
         await this.quality.recomputeInstrumentStatus(instrumentId);
         instruments += 1;
       }
+      if (cancelled) break;
     }
-    this.tracking.completeStage(jobRunId, 'repair', 'completed', {
+    this.tracking.completeStage(jobRunId, 'repair', cancelled ? 'skipped' : 'completed', {
       attempted,
       repaired,
       unrepaired,
@@ -1008,22 +1287,29 @@ export class IngestionService {
       scope: fullSweep ? 'full' : 'recent',
       from,
       to: latest,
+      cancelled,
+      coverageRebuild,
       instruments,
+      gaps: gaps.length,
       attempted,
       repaired,
       unrepaired,
       permanent,
       failed,
-      partial: failed > 0 || unrepaired > 0,
-      ...(possiblyTruncated ? { truncatedAt: sweepLimit } : {}),
+      partial: cancelled || failed > 0 || unrepaired > 0,
+      ...(possiblyTruncated
+        ? { truncatedAt: sweepLimit, nextCursor }
+        : {}),
       rowsWritten,
     };
     await updateJobRun(jobRunId, {
-      status: 'succeeded',
+      status: cancelled ? 'cancelled' : 'succeeded',
       finishedAt: new Date(),
       result,
     });
-    this.tracking.completeStage(jobRunId, 'refresh', 'completed', { rowsWritten });
+    this.tracking.completeStage(jobRunId, 'refresh', cancelled ? 'skipped' : 'completed', {
+      rowsWritten,
+    });
     return result;
   }
 
@@ -1067,9 +1353,22 @@ export class IngestionService {
       from,
       to,
     });
+    const reconcile = payload.reconcile === true;
+    let cancelled = false;
     this.tracking.enterStage(jobRunId, 'instruments');
     for (const target of targets) {
+      if (await this.isCancelled(jobRunId)) {
+        cancelled = true;
+        break;
+      }
       await this.quality.recomputeCoverage(target.instrumentId, from, to);
+      if (reconcile) {
+        await this.quality.detectCorporateActionMismatch(
+          target.instrumentId,
+          from,
+          to,
+        );
+      }
       await this.quality.recomputeInstrumentStatus(target.instrumentId);
       recomputed += 1;
       this.tracking.progress(jobRunId, 'instruments', {
@@ -1078,18 +1377,28 @@ export class IngestionService {
         instrumentId: target.instrumentId,
       });
     }
-    this.tracking.completeStage(jobRunId, 'instruments', 'completed', {
-      completed: recomputed,
-      total: targets.length,
-    });
+    this.tracking.completeStage(
+      jobRunId,
+      'instruments',
+      cancelled ? 'skipped' : 'completed',
+      {
+        completed: recomputed,
+        total: targets.length,
+      },
+    );
     this.tracking.enterStage(jobRunId, 'finalize');
-    const result = { recomputed, from, to };
+    const result = { recomputed, from, to, cancelled };
     await updateJobRun(jobRunId, {
-      status: 'succeeded',
+      status: cancelled ? 'cancelled' : 'succeeded',
       finishedAt: new Date(),
       result,
     });
-    this.tracking.completeStage(jobRunId, 'finalize', 'completed', { recomputed });
+    this.tracking.completeStage(
+      jobRunId,
+      'finalize',
+      cancelled ? 'skipped' : 'completed',
+      { recomputed },
+    );
     return result;
   }
 
@@ -1107,31 +1416,40 @@ export class IngestionService {
     await deleteAllCoverage();
     this.tracking.completeStage(jobRunId, 'clear', 'completed');
     this.tracking.enterStage(jobRunId, 'instruments');
-    const targets = await getSyncTargetInstruments();
-    let rebuilt = 0;
-    for (const target of targets) {
-      await this.quality.recomputeCoverage(target.instrumentId, from, latest);
-      await this.quality.recomputeInstrumentStatus(target.instrumentId);
-      rebuilt += 1;
-      this.tracking.progress(jobRunId, 'instruments', {
-        index: rebuilt,
-        total: targets.length,
-        instrumentId: target.instrumentId,
-      });
-    }
-    this.tracking.completeStage(jobRunId, 'instruments', 'completed', {
-      completed: rebuilt,
-      total: targets.length,
+    const rebuild = await this.quality.rebuildCoverage(from, latest, {
+      skipDelete: true,
+      shouldStop: () => this.isCancelled(jobRunId),
+      onProgress: (progress) =>
+        this.tracking.progress(jobRunId, 'instruments', progress),
     });
+    this.tracking.completeStage(
+      jobRunId,
+      'instruments',
+      rebuild.cancelled ? 'skipped' : 'completed',
+      {
+        completed: rebuild.rebuilt,
+        total: rebuild.total,
+      },
+    );
     this.tracking.enterStage(jobRunId, 'finalize');
 
-    const result = { rebuilt, from, to: latest };
+    const result = {
+      rebuilt: rebuild.rebuilt,
+      from,
+      to: latest,
+      cancelled: rebuild.cancelled,
+    };
     await updateJobRun(jobRunId, {
-      status: 'succeeded',
+      status: rebuild.cancelled ? 'cancelled' : 'succeeded',
       finishedAt: new Date(),
       result,
     });
-    this.tracking.completeStage(jobRunId, 'finalize', 'completed', { rebuilt });
+    this.tracking.completeStage(
+      jobRunId,
+      'finalize',
+      rebuild.cancelled ? 'skipped' : 'completed',
+      { rebuilt: rebuild.rebuilt },
+    );
     return result;
   }
 
@@ -1146,28 +1464,47 @@ export class IngestionService {
       total: days,
       mode: payload.full === true ? 'full' : 'window',
     });
-    const result = await this.quality.qualityScan({
-      days,
-      full: payload.full === true,
-    });
-    this.tracking.completeStage(jobRunId, 'scan', 'completed', {
-      completed: days,
-      total: days,
-      scanned: result.scanned,
-    });
+    const result = await this.quality.qualityScan(
+      {
+        days,
+        full: payload.full === true,
+        ...(typeof payload.instrumentId === 'string'
+          ? { instrumentId: payload.instrumentId }
+          : {}),
+      },
+      () => this.isCancelled(jobRunId),
+    );
+    this.tracking.completeStage(
+      jobRunId,
+      'scan',
+      result.cancelled ? 'skipped' : 'completed',
+      {
+        completed: days,
+        total: days,
+        scanned: result.scanned,
+      },
+    );
     this.tracking.enterStage(jobRunId, 'stale');
-    const stale = await this.quality.detectStaleIngestion();
+    const stale =
+      result.cancelled || typeof payload.instrumentId === 'string'
+        ? 0
+        : await this.quality.detectStaleIngestion();
     this.tracking.completeStage(jobRunId, 'stale', 'completed', { stale });
     this.tracking.enterStage(jobRunId, 'finalize');
     await updateJobRun(jobRunId, {
-      status: 'succeeded',
+      status: result.cancelled ? 'cancelled' : 'succeeded',
       finishedAt: new Date(),
       result: { ...result, stale },
     });
-    this.tracking.completeStage(jobRunId, 'finalize', 'completed', {
-      scanned: result.scanned,
-      stale,
-    });
+    this.tracking.completeStage(
+      jobRunId,
+      'finalize',
+      result.cancelled ? 'skipped' : 'completed',
+      {
+        scanned: result.scanned,
+        stale,
+      },
+    );
     return result;
   }
 
@@ -1259,12 +1596,14 @@ export class IngestionService {
       total: recovered.length,
     });
 
+    const scheduleIssues = await this.quality.detectScheduleHealth();
     this.tracking.enterStage(jobRunId, 'finalize');
     const result = {
       recovered: recovered.length,
       running: heartbeatExpired.length,
       queued: abandoned.length,
       refreshed: refreshed.length,
+      scheduleIssues,
     };
     await updateJobRun(jobRunId, {
       status: 'succeeded',

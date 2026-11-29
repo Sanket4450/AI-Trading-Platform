@@ -388,11 +388,21 @@ Provider 1-minute gaps (70 bars across six days) remain unchanged and are not fi
 Provider holes are treated as evidence, never as missing values to fill.
 
 - **Repair before interpreting.** `historical-finalize` force-refetches every short
-  `(instrument, date)` pair in its window, index first. A full-history sweep runs monthly
-  (`45 8 1 * *`) and from `POST /system/gaps/repair`. `GAP_SWEEP_MAX_TARGETS` (5000) bounds one run.
+  `(instrument, date)` pair in its window. A full-history sweep runs monthly (`45 8 1 * *`) and
+  from `POST /system/gaps/repair`. It rebuilds coverage first, then pages through short days with
+  `GAP_SWEEP_MAX_TARGETS` (5000) and `GAP_SWEEP_MAX_PAGES` (4), returning `nextCursor` when
+  truncated. A `provider_omission` is skipped for `GAP_SWEEP_OMISSION_COOLDOWN_DAYS` (30). The
+  monthly run passes `attempts: 3`, so an identical refetch can become permanent in one run.
+- **Every refresh classifies.** `historical-backfill` now runs the same short-day classification
+  after a clean refresh and returns `gapRepair: { attempted, repaired, unrepaired, permanent }`.
+  A refresh with failed chunks does not classify, because the hole may simply not have been fetched.
 - **Classify the residue.** A refetch that leaves the day short raises `provider_gap` (DQ-027) with
-  `attempts`, `identicalRefetch`, `consecutiveIdentical` and `classification`. Three consecutive
+  `attempts`, `identicalRefetch`, `consecutiveIdentical`, `fingerprint` and `classification`.
+  Identity compares a hash of the stored minute starts, not only the bar count. Three consecutive
   identical refetches mark it `provider_omission`; a successful refetch clears the row.
+- **Actionable vs permanent.** A `provider_omission` and the matching validation rows for the same
+  day stay in the ledger but are excluded from `open_critical_issues`; the R4 preflight treats them
+  as an exclusion on a required day, never as an unrepairable blocker.
 - **Gate on the bars the strategy reads.** R3 now loads the day's final candles before deciding
   eligibility. An index hole before `entryWindowEnd` skips the day with
   `index_insufficient_coverage`; a hole after it is tolerated. An equity hole before
@@ -408,6 +418,18 @@ Provider holes are treated as evidence, never as missing values to fill.
 - **Equity decisions stay conservative.** A provided 5-minute bar is not used to rebuild a missing
   1-minute bar. A short decision bar keeps the instrument-day skipped; a late hole withholds the
   entry rather than assuming an exit path.
+- **Quality scans are operator-triggerable.** `POST /system/quality-scan` accepts `full`,
+  `instrumentId` and `days`. A full scan starts at `HISTORY_START`, and the worker checks
+  cancellation between instruments.
+- **Tick mismatches are aggregated.** DQ-011 is written once per instrument-day with
+  `misalignedBars`, a tuple sample, `observedGranularity` and `tickSizeSuspected`. A granularity
+  smaller than the stored tick is evidence for a reference-master correction, not 20,000 upserts.
+- **Corporate-action candidates are index-aware.** DQ-020 compares the stock gap with NIFTY 50.
+  An action-like ratio (`0.5`, `0.1`, `2`, …) beyond the index move is critical; a move explained by
+  the index is `market_move`, and a stock-specific non-action move is `unexplained_move`. Both stay
+  as warnings with the index gap and excess in the payload. The detector evaluates the union of the
+  scan window and every date that already carries its finding, so a daily 10-day scan cannot delete
+  older evidence. Known `announced`, `confirmed` and `applied` actions suppress the finding.
 
 ### Open checks
 
@@ -418,3 +440,6 @@ Provider holes are treated as evidence, never as missing values to fill.
 4. The below-VWAP rule is only reachable after an earlier decision bar raises cumulative VWAP above
    a later bar that still closes above the opening-range high.
 5. Costs, slippage, fills, equity curve and metrics remain R4.
+6. `RELIANCE` is stored with tick size `0.1000`, while the observed minute prices include `0.05`
+   increments. DQ-011 now records `observedGranularity` and `tickSizeSuspected` instead of one row
+   per bar. Confirm the Upstox master value before correcting the instrument row or fixture.

@@ -65,14 +65,20 @@ export {
 } from './coverage.js';
 
 export {
+  CORPORATE_ACTION_PRICE_FACTORS,
   QUALITY_RULES,
   QUALITY_RULE_BY_ID,
+  classifyCorporateActionGap,
   gapSeverity,
+  inferPriceGranularity,
   isCriticalSeverity,
   issueDedupeKey,
+  matchCorporateActionFactor,
   qualityRule,
   stableStringify,
   systemIssue,
+  toPreflightIssue,
+  type CorporateActionGapClassification,
 } from './quality.js';
 
 export {

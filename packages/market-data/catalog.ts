@@ -5,6 +5,7 @@ export interface InstrumentStatusCounters {
   completeDays: number;
   partialDays: number;
   missingDays: number;
+  /** Critical findings that still need action; a classified permanent omission is excluded. */
   openCriticalIssues: number;
 }
 

@@ -544,13 +544,33 @@ export async function getTradingSessionsForRange(from: string, to: string) {
 export async function getIncompleteSessionTargets(
   from: string,
   to: string,
-  options: { includeMissingRows?: boolean; limit?: number } = {},
+  options: {
+    includeMissingRows?: boolean;
+    limit?: number;
+    after?: { tradingDate: string; instrumentId: string };
+    skipOmittedSince?: string;
+  } = {},
 ) {
   const includeMissingRows = options.includeMissingRows ?? true;
   const shortDay = includeMissingRows
     ? sql`(c.instrument_id is null or c.stored_bars < c.expected_bars)`
     : sql`c.stored_bars < c.expected_bars`;
   const limit = options.limit ? sql`limit ${options.limit}` : sql``;
+  const after = options.after
+    ? sql`and (tc.trading_date, target.instrument_id) > (${options.after.tradingDate}::date, ${options.after.instrumentId}::uuid)`
+    : sql``;
+  const skipOmitted = options.skipOmittedSince
+    ? sql`and not exists (
+        select 1
+        from system_issues si
+        where si.instrument_id = target.instrument_id
+          and si.source = 'ingestion'
+          and si.kind = 'provider_gap'
+          and si.payload->'repair'->>'classification' = 'provider_omission'
+          and si.payload->>'tradingDate' = tc.trading_date::text
+          and (si.payload->'repair'->>'lastCheckedAt')::timestamptz >= ${options.skipOmittedSince}::timestamptz
+      )`
+    : sql``;
   return db.execute<{
     instrument_id: string;
     trading_symbol: string;
@@ -579,7 +599,9 @@ export async function getIncompleteSessionTargets(
       and tc.is_trading_day
       and tc.trading_date between ${from} and ${to}
       and ${shortDay}
-    order by (target.trading_symbol = 'NIFTY 50') desc, tc.trading_date, target.trading_symbol
+      ${after}
+      ${skipOmitted}
+    order by tc.trading_date, target.instrument_id
     ${limit}
   `);
 }
@@ -652,6 +674,20 @@ export async function getCandleUpdatedAt(instrumentId: string, tradingDate: stri
       and ${marketCandles1m.tradingDate} = ${tradingDate}
   `);
   return rows[0]?.updated_at ? new Date(rows[0].updated_at) : null;
+}
+
+/** Stable fingerprint of the stored minute starts for one instrument-day. */
+export async function getCandleStartFingerprint(
+  instrumentId: string,
+  tradingDate: string,
+): Promise<string | null> {
+  const rows = await db.execute<{ fingerprint: string | null }>(sql`
+    select md5(string_agg(candle_start::text, ',' order by candle_start)) as fingerprint
+    from market_candles_1m
+    where instrument_id = ${instrumentId}
+      and trading_date = ${tradingDate}
+  `);
+  return rows[0]?.fingerprint ?? null;
 }
 
 export async function getPrimaryMappingCount(instrumentId: string, providerId: string) {

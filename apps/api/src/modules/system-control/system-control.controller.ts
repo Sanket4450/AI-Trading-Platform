@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   ForbiddenException,
   Get,
@@ -23,6 +24,8 @@ import { requestMeta } from '../../common/http/request-meta.js';
 import { ApiSessionAuth } from '../../common/swagger/api-session-auth.decorator.js';
 import { JobRunDto } from '../../common/dto/job-run.dto.js';
 import { TradingSessionDto } from '../accounts/dto/account-response.dto.js';
+import { QualityScanDto } from './dto/quality-scan.dto.js';
+import { RepairGapsDto } from './dto/repair-gaps.dto.js';
 import {
   AccountFeedQueryDto,
   CalendarQueryDto,
@@ -94,11 +97,31 @@ export class SystemControlController {
     return this.system.rebuildCoverage(user.id, requestMeta(request));
   }
 
+  @Post('quality-scan')
+  @ApiOperation({
+    summary: 'Queue a quality scan (admin only)',
+    description:
+      'Recomputes strict coverage and re-runs the validation and reconciliation detectors. Use full=true for the retained history, or instrumentId to scope the scan to one instrument.',
+  })
+  @ApiCreatedResponse({ type: JobRunDto })
+  @ApiForbiddenResponse({
+    type: ErrorResponseDto,
+    description: 'Requires the admin user role',
+  })
+  qualityScan(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() body: QualityScanDto = {},
+    @Req() request: Request,
+  ) {
+    assertAdmin(user);
+    return this.system.queueQualityScan(user.id, body, requestMeta(request));
+  }
+
   @Post('gaps/repair')
   @ApiOperation({
     summary: 'Queue a full-history provider-gap sweep (admin only)',
     description:
-      'Force-refetches every instrument-day whose stored bars fall short of the session. A refetch that heals the day clears the gap; an identical refetch is recorded as a provider omission after three consecutive attempts. The same sweep runs on the first of each month at 08:45 IST.',
+      'Rebuilds coverage, then force-refetches every instrument-day whose stored bars fall short of the session. A refetch that heals the day clears the gap; an identical refetch is recorded as a provider omission after the configured attempts. Use afterTradingDate/afterInstrumentId to continue a truncated run. The same sweep runs on the first of each month at 08:45 IST.',
   })
   @ApiCreatedResponse({ type: JobRunDto })
   @ApiForbiddenResponse({
@@ -107,10 +130,11 @@ export class SystemControlController {
   })
   repairGaps(
     @CurrentUser() user: AuthenticatedUser,
+    @Body() body: RepairGapsDto = {},
     @Req() request: Request,
   ) {
     assertAdmin(user);
-    return this.system.repairGaps(user.id, requestMeta(request));
+    return this.system.repairGaps(user.id, body, requestMeta(request));
   }
 
   @Post('ingestion/reconcile')

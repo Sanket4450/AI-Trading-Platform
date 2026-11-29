@@ -1,4 +1,14 @@
-import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  notInArray,
+  sql,
+} from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { db } from '../client.js';
 import { instruments, providers, systemIssues } from '../schema/index.js';
@@ -73,6 +83,107 @@ export async function upsertSystemIssue(values: {
     })
     .returning();
   return row;
+}
+
+export interface SystemIssueSyncFinding {
+  source: string;
+  kind: string;
+  severity: string;
+  providerId: string | null;
+  instrumentId: string | null;
+  dedupeKey: string;
+  payload: Record<string, unknown>;
+}
+
+/**
+ * Two-phase day refresh: upsert findings that are still true, then delete only
+ * the rows that disappeared. `first_seen_at` and `occurrence_count` survive.
+ */
+export async function syncSystemIssues(input: {
+  sources: string[];
+  kinds: string[];
+  instrumentId: string;
+  tradingDate: string;
+  findings: SystemIssueSyncFinding[];
+}) {
+  await db.transaction(async (tx) => {
+    for (const finding of input.findings) {
+      await tx
+        .insert(systemIssues)
+        .values({
+          id: uuidv7(),
+          source: finding.source,
+          kind: finding.kind,
+          severity: finding.severity,
+          providerId: finding.providerId,
+          instrumentId: finding.instrumentId,
+          dedupeKey: finding.dedupeKey,
+          occurrenceCount: 1,
+          payload: finding.payload,
+        })
+        .onConflictDoUpdate({
+          target: systemIssues.dedupeKey,
+          set: {
+            severity: sql`excluded.severity`,
+            occurrenceCount: sql`${systemIssues.occurrenceCount} + 1`,
+            lastSeenAt: new Date(),
+            payload: sql`excluded.payload`,
+          },
+        });
+    }
+    const keys = input.findings.map((finding) => finding.dedupeKey);
+    const conditions = [
+      inArray(systemIssues.source, input.sources),
+      inArray(systemIssues.kind, input.kinds),
+      eq(systemIssues.instrumentId, input.instrumentId),
+      sql`${systemIssues.payload}->>'tradingDate' = ${input.tradingDate}`,
+      ...(keys.length > 0 ? [notInArray(systemIssues.dedupeKey, keys)] : []),
+    ];
+    await tx.delete(systemIssues).where(and(...conditions));
+  });
+}
+
+/** Instrument-wide variant of the two-phase refresh (no trading date in identity). */
+export async function syncInstrumentIssues(input: {
+  sources: string[];
+  kinds: string[];
+  instrumentId: string;
+  findings: SystemIssueSyncFinding[];
+}) {
+  await db.transaction(async (tx) => {
+    for (const finding of input.findings) {
+      await tx
+        .insert(systemIssues)
+        .values({
+          id: uuidv7(),
+          source: finding.source,
+          kind: finding.kind,
+          severity: finding.severity,
+          providerId: finding.providerId,
+          instrumentId: finding.instrumentId,
+          dedupeKey: finding.dedupeKey,
+          occurrenceCount: 1,
+          payload: finding.payload,
+        })
+        .onConflictDoUpdate({
+          target: systemIssues.dedupeKey,
+          set: {
+            severity: sql`excluded.severity`,
+            occurrenceCount: sql`${systemIssues.occurrenceCount} + 1`,
+            lastSeenAt: new Date(),
+            payload: sql`excluded.payload`,
+          },
+        });
+    }
+    const keys = input.findings.map((finding) => finding.dedupeKey);
+    const conditions = [
+      inArray(systemIssues.source, input.sources),
+      inArray(systemIssues.kind, input.kinds),
+      eq(systemIssues.instrumentId, input.instrumentId),
+      ...(keys.length > 0 ? [notInArray(systemIssues.dedupeKey, keys)] : []),
+    ];
+    await tx.delete(systemIssues).where(and(...conditions));
+  });
 }
 
 function issueConditions(filters: {
@@ -292,17 +403,91 @@ export async function getSystemIssueCounts() {
   return { total: row?.total ?? 0, critical: row?.critical ?? 0 };
 }
 
+/**
+ * Critical rows that still require an operator or a repair. A classified
+ * provider omission and the validation rows for the same day are permanent
+ * evidence: they stay in the ledger and in the issues list, but do not keep the
+ * catalog in `needs_review`.
+ */
 export async function countInstrumentCriticalIssues(instrumentId: string) {
-  const [row] = await db
-    .select({ count: sql<number>`count(*)::int` })
-    .from(systemIssues)
-    .where(
-      and(
-        eq(systemIssues.instrumentId, instrumentId),
-        eq(systemIssues.severity, 'critical'),
-      ),
-    );
+  const [row] = await db.execute<{ count: number }>(sql`
+    select count(*)::int as count
+    from system_issues i
+    where i.instrument_id = ${instrumentId}
+      and i.severity = 'critical'
+      and not (
+        i.source = 'ingestion'
+        and i.kind = 'provider_gap'
+        and i.payload->'repair'->>'classification' = 'provider_omission'
+      )
+      and not (
+        i.source = 'validation'
+        and i.kind in ('gap', 'missing_bar', 'coverage_shortfall')
+        and exists (
+          select 1
+          from system_issues p
+          where p.instrument_id = i.instrument_id
+            and p.source = 'ingestion'
+            and p.kind = 'provider_gap'
+            and p.payload->'repair'->>'classification' = 'provider_omission'
+            and p.payload->>'tradingDate' = i.payload->>'tradingDate'
+        )
+      )
+  `);
   return row?.count ?? 0;
+}
+
+/** Dates that currently carry a row for one writer-owned issue identity. */
+export async function getIssueTradingDates(filters: {
+  instrumentId: string;
+  source: string;
+  kind: string;
+}): Promise<string[]> {
+  const rows = await db.execute<{ trading_date: string }>(sql`
+    select distinct payload->>'tradingDate' as trading_date
+    from system_issues
+    where instrument_id = ${filters.instrumentId}
+      and source = ${filters.source}
+      and kind = ${filters.kind}
+      and payload->>'tradingDate' is not null
+  `);
+  return rows.map((row) => row.trading_date);
+}
+
+export interface PreflightIssueRow extends Record<string, unknown> {
+  id: string;
+  ruleId: string | null;
+  source: string;
+  kind: string;
+  severity: 'info' | 'warning' | 'critical';
+  tradingDate: string | null;
+  classification: string | null;
+}
+
+/** Critical issue rows for an instrument-day range, for the R4 preflight contract. */
+export async function listPreflightIssues(
+  instrumentId: string,
+  from: string,
+  to: string,
+): Promise<PreflightIssueRow[]> {
+  return db.execute<PreflightIssueRow>(sql`
+    select
+      id::text as id,
+      payload->>'ruleId' as "ruleId",
+      source,
+      kind,
+      severity,
+      payload->>'tradingDate' as "tradingDate",
+      coalesce(payload->'repair'->>'classification', payload->>'classification') as classification
+    from system_issues
+    where instrument_id = ${instrumentId}
+      and severity = 'critical'
+      and (
+        payload->>'tradingDate' is null
+        or payload->>'tradingDate' between ${from} and ${to}
+      )
+    order by payload->>'tradingDate' nulls first, payload->>'ruleId'
+  `);
 }
 
 /** One ledger row by its writer-owned identity, used to carry repair evidence forward. */

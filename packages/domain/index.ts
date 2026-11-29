@@ -45,6 +45,14 @@ export {
   type VolumeSlotSample,
 } from './strategy/evaluation.js';
 export {
+  assessPreflight,
+  assessPreflightDay,
+  type PreflightDayAssessment,
+  type PreflightDayStatus,
+  type PreflightIssue,
+  type PreflightIssueSeverity,
+} from './strategy/preflight.js';
+export {
   ORB_CODE_REF,
   ORB_IMPLEMENTATION,
   ORB_IMPLEMENTATION_VERSION,

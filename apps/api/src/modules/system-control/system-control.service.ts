@@ -28,6 +28,8 @@ import {
 } from '@ai-trading/database';
 import { QUEUES, jobTypeOf } from '@ai-trading/domain';
 import type { RequestMeta } from '../../common/http/request-meta.js';
+import type { QualityScanDto } from './dto/quality-scan.dto.js';
+import type { RepairGapsDto } from './dto/repair-gaps.dto.js';
 
 export interface CheckResult {
   status: 'healthy' | 'unhealthy';
@@ -168,21 +170,87 @@ export class SystemControlService implements OnModuleInit, OnModuleDestroy {
     return jobRun;
   }
 
+  async queueQualityScan(
+    actorUserId: string,
+    body: QualityScanDto,
+    meta: RequestMeta,
+  ) {
+    const payload = {
+      ...(body.full === true ? { full: true } : {}),
+      ...(body.instrumentId ? { instrumentId: body.instrumentId } : {}),
+      ...(body.days ? { days: body.days } : {}),
+    };
+    const jobRun = await createJobRun({
+      jobName: 'quality-scan',
+      status: 'queued',
+      payload,
+      maxAttempts: 1,
+    });
+    try {
+      await this.historicalQueue.add(
+        'quality-scan',
+        { ...payload, jobRunId: jobRun.id },
+        {
+          jobId: jobRun.id,
+          priority: 5,
+          attempts: 1,
+          removeOnComplete: 200,
+          removeOnFail: 500,
+        },
+      );
+    } catch {
+      await deleteJobRun(jobRun.id);
+      throw new ServiceUnavailableException(
+        'The background queue is unavailable',
+      );
+    }
+    await recordAudit({
+      actorUserId,
+      accountId: null,
+      action: 'data.quality_scan_queued',
+      entityType: 'job_run',
+      entityId: jobRun.id,
+      beforeState: null,
+      afterState: { jobName: 'quality-scan', ...payload },
+      requestId: meta.requestId,
+      ipAddress: meta.ipAddress,
+      userAgent: meta.userAgent,
+    });
+    return jobRun;
+  }
+
   /**
    * Full-history provider-gap sweep. A force refetch either heals a transient
    * omission or records the identical response as evidence of a provider gap.
    */
-  async repairGaps(actorUserId: string, meta: RequestMeta) {
+  async repairGaps(
+    actorUserId: string,
+    body: RepairGapsDto,
+    meta: RequestMeta,
+  ) {
+    const payload = {
+      source: 'operator',
+      scope: 'full',
+      ...(body.from ? { from: body.from } : {}),
+      ...(body.attempts ? { attempts: body.attempts } : {}),
+      ...(body.rebuildCoverage === false ? { rebuildCoverage: false } : {}),
+      ...(body.afterTradingDate
+        ? { afterTradingDate: body.afterTradingDate }
+        : {}),
+      ...(body.afterInstrumentId
+        ? { afterInstrumentId: body.afterInstrumentId }
+        : {}),
+    };
     const jobRun = await createJobRun({
       jobName: 'historical-finalize',
       status: 'queued',
-      payload: { source: 'operator', scope: 'full' },
+      payload,
       maxAttempts: 1,
     });
     try {
       await this.historicalQueue.add(
         'historical-finalize',
-        { jobRunId: jobRun.id, source: 'operator', scope: 'full' },
+        { ...payload, jobRunId: jobRun.id },
         {
           jobId: jobRun.id,
           priority: 5,
@@ -204,7 +272,7 @@ export class SystemControlService implements OnModuleInit, OnModuleDestroy {
       entityType: 'job_run',
       entityId: jobRun.id,
       beforeState: null,
-      afterState: { jobName: 'historical-finalize', scope: 'full' },
+      afterState: payload,
       requestId: meta.requestId,
       ipAddress: meta.ipAddress,
       userAgent: meta.userAgent,

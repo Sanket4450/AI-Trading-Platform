@@ -125,7 +125,12 @@ export class MarketScheduler {
     await this.enqueue(
       this.historicalQueue,
       'historical-finalize',
-      { source: 'schedule', scope: 'full' },
+      {
+        source: 'schedule',
+        scope: 'full',
+        rebuildCoverage: true,
+        attempts: 3,
+      },
       1,
     );
   }

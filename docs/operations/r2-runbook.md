@@ -115,7 +115,9 @@ network latency, dominates: at 1,600 requests per 30 minutes the floor is about 
 
 A short instrument-day is not automatically a permanent hole. The finalize job force-refetches every
 short pair in its lookback window; a full-history sweep runs on the first of each month at 08:45 IST
-and can be queued from `POST /system/gaps/repair` (admin). The sweep behaves as follows:
+and can be queued from `POST /system/gaps/repair` (admin). An operator refresh (`missing_only` or
+`force`) runs the same classification after a clean fetch and returns
+`gapRepair: { attempted, repaired, unrepaired, permanent }`. The sweep behaves as follows:
 
 1. Every stored `(instrument, date)` with `stored_bars < expected_bars` is force-refetched, index
    first.
@@ -123,13 +125,28 @@ and can be queued from `POST /system/gaps/repair` (admin). The sweep behaves as 
 3. An identical refetch that leaves the day short raises a `provider_gap` issue with
    `{ attempts, identicalRefetch, consecutiveIdentical, classification }`.
 4. After `GAP_REPAIR_PERMANENT_ATTEMPTS` (default 3) consecutive identical refetches it is
-   `provider_omission` and the issue becomes `critical`: a refetch will not heal it, so a
-   preflight that requires the day must treat it as blocked until the day is explicitly excluded.
+   `provider_omission`. The issue stays as evidence but is excluded from the actionable critical
+   count and from the R4 preflight on a required day; it is a visible exclusion, not a deadlock.
 5. Missing minutes are never filled or interpolated. R3/R4 skip an affected instrument-day, or the
    whole day when the index decision window is short, and record the reason.
 
-The sweep is bounded by `GAP_SWEEP_MAX_TARGETS` (default 5000). If the result reports
-`truncatedAt`, run it again after the queue drains.
+The full sweep rebuilds coverage first, so a day with no coverage row is not invisible. It processes
+up to `GAP_SWEEP_MAX_PAGES` (default 4) pages of `GAP_SWEEP_MAX_TARGETS` (default 5000) and skips a
+`provider_omission` for `GAP_SWEEP_OMISSION_COOLDOWN_DAYS` (default 30). If the result reports
+`truncatedAt`, pass its `nextCursor` back as `afterTradingDate`/`afterInstrumentId`. The monthly run
+uses `attempts: 3`, so one run can reach `provider_omission`; an operator can do the same with
+`POST /system/gaps/repair` and `{ "attempts": 3 }`. When continuing from `nextCursor`, pass
+`{ "afterTradingDate": "...", "afterInstrumentId": "...", "rebuildCoverage": false }`.
+
+An operator refresh with failed chunks does not classify gaps: the missing data may not have been
+fetched yet, so a failed chunk must stay a retry rather than becoming permanent evidence.
+
+## Schedule health
+
+`ingestion-reconcile` raises `DQ-028` / `schedule_stale` when `quality-scan`,
+`historical-finalize` or `coverage-recompute` has no finished run inside its freshness window.
+Defaults are 78 hours for `quality-scan` and 80 hours for the other two, so a normal weekend does not
+alert. The warning clears automatically when the job next finishes.
 
 ## Resume and recovery
 
@@ -150,7 +167,10 @@ The sweep is bounded by `GAP_SWEEP_MAX_TARGETS` (default 5000). If the result re
 - **Bad calendar fixture**: correct the reviewed fixture in a new migration or seed change, rerun
   calendar sync and coverage. Do not edit historical rows blindly.
 - **Unexpected corporate action**: import the reviewed action, confirm the factors, rerun validation
-  and the backtest preflight.
+  and the backtest preflight. A corporate-action mismatch is critical only when the implied factor
+  is action-like and exceeds the index move; a market or non-action move is a warning. The detector
+  also re-evaluates every date that already carries a mismatch row, so a daily scan cannot silently
+  delete older evidence.
 
 ## Verification
 

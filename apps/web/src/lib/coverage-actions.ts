@@ -103,6 +103,6 @@ export function coverageRecomputeCopy(symbol: string): CoverageActionCopy {
     tooltip: 'Recompute coverage and data status without downloading candles',
     title: `Recompute coverage for ${symbol}?`,
     description:
-      'The action queues a status recompute that counts complete, partial and missing days and re-runs the quality rules. No candles are downloaded or modified.',
+      'The action recomputes strict coverage, re-runs the validation and reconciliation checks for the selected range, and refreshes the catalog status. No candles are downloaded or modified.',
   };
 }

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNotNull, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { isJobName, queueNameOf } from '@ai-trading/domain';
 import { db } from '../client.js';
@@ -69,6 +69,22 @@ export async function updateJobRun(
 ) {
   const [updated] = await db.update(jobRuns).set(values).where(eq(jobRuns.id, id)).returning();
   return updated;
+}
+
+export async function getLatestFinishedJobByName(jobName: string) {
+  const [row] = await db
+    .select({
+      id: jobRuns.id,
+      jobName: jobRuns.jobName,
+      status: jobRuns.status,
+      startedAt: jobRuns.startedAt,
+      finishedAt: jobRuns.finishedAt,
+    })
+    .from(jobRuns)
+    .where(and(eq(jobRuns.jobName, jobName), isNotNull(jobRuns.finishedAt)))
+    .orderBy(desc(jobRuns.finishedAt))
+    .limit(1);
+  return row ?? null;
 }
 
 /** Removes a row when the matching BullMQ job could not be created. */

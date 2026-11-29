@@ -29,12 +29,15 @@ flight.
 
 | Value                | Meaning                                                              |
 | -------------------- | -------------------------------------------------------------------- |
-| `complete`           | Every expected minute present and no critical issue.                 |
+| `complete`           | Every expected minute present and no actionable critical issue.      |
 | `partial_mismatch`   | Minutes missing.                                                     |
 | `missing`            | Zero bars on at least one scheduled trading day.                     |
 | `pending`            | The rollup was written before verification finished.                 |
 | `not_applicable`     | Every day in the window is a holiday, suspension or pre-listing.     |
-| `needs_review`       | An open critical issue or unresolved reference problem blocks trust. |
+| `needs_review`       | An actionable critical issue or unresolved reference problem.        |
+
+`open_critical_issues` is the actionable count. A classified permanent provider omission is kept as
+evidence on the issues page but does not hold the instrument in `needs_review`.
 
 ## Display precedence
 
@@ -67,9 +70,11 @@ names its window. A stock listed in 2024 cannot claim complete history from 2022
   are recomputed from that status. A run skipped because the provider is not configured is not
   fetch evidence, so it leaves the previous verdict in place.
 - T+1 finalization.
-- The scheduled quality scan.
+- The scheduled quality scan, or an explicit admin `POST /system/quality-scan` (full or
+  instrument-scoped).
 - The 08:30 ingestion reconciliation.
-- An explicit `POST /instruments/:id/coverage/recompute`.
+- An explicit `POST /instruments/:id/coverage/recompute`, which also re-runs reconciliation for the
+  selected range.
 
 The catalog never computes status on read.
 

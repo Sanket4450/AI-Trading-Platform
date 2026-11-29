@@ -95,11 +95,12 @@ Every API route is under `/api/v1`. All routes require a session except `GET /he
 - `audit` — list, summary, detail.
 - `settings` — list and update runtime settings; provider status; instrument sync, calendar sync and
   daily-stat refresh commands.
-- `system` — status, overview, jobs, coverage rebuild, ingestion reconcile, health snapshots,
-  notifications, reports, trading calendar, risk events, sessions.
+- `system` — status, overview, jobs, coverage rebuild, gap repair, quality scan, ingestion
+  reconcile, health snapshots, notifications, reports, trading calendar, risk events, sessions.
 
 The `admin` user role is required for corporate-action import, instrument-master sync,
-trading-calendar sync, coverage rebuild, ingestion reconcile, evaluation-run create and cancel.
+trading-calendar sync, coverage rebuild, gap repair, quality scan, ingestion reconcile,
+evaluation-run create and cancel.
 Other reads and the instrument fetch/cancel commands require a valid session but no specific role.
 
 `orders`, `positions`, `trading`, `risk`, `backtests`, `reports`, `notifications` and `market-data`
@@ -137,7 +138,7 @@ Schedules run in `Asia/Kolkata` (`apps/worker/src/schedulers/market.scheduler.ts
 | 16:15 | Mon–Fri | `coverage-recompute` (trading days only) |
 | 16:30 | Mon–Fri | `quality-scan` for the last 10 days (trading days only) |
 | 18:00 | Mon–Fri | `refresh-materialized-view` |
-| 09:00 | Saturday | full `quality-scan` |
+| 09:00 | Saturday | `quality-scan` over the full retained history |
 | 08:00 | 1st of month | `ensure-partitions` and API-call retention purge |
 
 `WORKER_SCHEDULES_ENABLED=false` disables every schedule. Only `historical-data`, `maintenance` and
@@ -213,12 +214,18 @@ their bindings, and one `instrument_data_status` row per target. Version 2 point
 - A successful HTTP fetch is never treated as complete. Only strict coverage (`complete`,
   `partial`, `missing`) can claim completeness, and a missing minute is never filled with a flat
   bar.
-- The active quality catalog has 21 rule definitions in `packages/market-data/quality.ts`:
-  `DQ-001`–`DQ-011`, `DQ-015`, `DQ-017`, `DQ-019`–`DQ-021`, and `DQ-023`–`DQ-027`. IDs `012`,
-  `013`, `014`, `016`, `018` and `022` are retired gaps; the earlier "22-rule" description is
-  stale.
-- Findings are written to `system_issues` and cleared when the operation succeeds. A critical
-  instrument-day issue blocks the future R4 backtest preflight.
+- The active quality catalog has 22 rule definitions in `packages/market-data/quality.ts`:
+  `DQ-001`–`DQ-011`, `DQ-015`, `DQ-017`, `DQ-019`–`DQ-021`, and `DQ-023`–`DQ-028`. IDs `012`,
+  `013`, `014`, `016`, `018` and `022` are retired gaps.
+- Findings are written to `system_issues` and cleared when the operation succeeds. A clean operator
+  refresh and a forced finalize both classify a still-short day as `provider_gap`; after three
+  identical refetches it becomes `provider_omission`. That classification and the matching
+  validation rows for the day are excluded from `open_critical_issues` and are an R4 preflight
+  exclusion on a required day, not a permanent blocker. The preflight is day-scoped.
+- DQ-020 is index-aware. An action-like ratio beyond the index move is critical; a market move or a
+  stock-specific non-action move is a warning. A daily scan evaluates its window plus every date
+  that already carries a mismatch row, so older evidence is not silently deleted. Known
+  `announced`, `confirmed` and `applied` actions suppress the finding.
 
 ### Catalog projections
 

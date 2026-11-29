@@ -1,4 +1,5 @@
 import { sha256Hex } from '@ai-trading/domain';
+import type { PreflightIssue } from '@ai-trading/domain';
 import type { SystemIssueFinding, QualityRule } from './types.js';
 
 export const QUALITY_RULES: readonly QualityRule[] = [
@@ -119,7 +120,8 @@ export const QUALITY_RULES: readonly QualityRule[] = [
     issueType: 'corporate_action_mismatch',
     dimension: 'reference',
     defaultSeverity: 'critical',
-    description: 'A price or volume discontinuity implies an unconfirmed corporate action.',
+    description:
+      'A price discontinuity is not explained by the index move; an action-like ratio is critical, other moves are warnings.',
     blocksPreflightWhenCritical: true,
   },
   {
@@ -173,6 +175,15 @@ export const QUALITY_RULES: readonly QualityRule[] = [
       'A forced refetch returned the same short day; the hole is a provider omission, not a transient failure.',
     blocksPreflightWhenCritical: true,
   },
+  {
+    ruleId: 'DQ-028',
+    issueType: 'schedule_stale',
+    dimension: 'timeliness',
+    defaultSeverity: 'warning',
+    description:
+      'A scheduled job has not produced a finished run within its freshness window.',
+    blocksPreflightWhenCritical: false,
+  },
 ] as const;
 
 export const QUALITY_RULE_BY_ID = new Map(QUALITY_RULES.map((rule) => [rule.ruleId, rule]));
@@ -185,6 +196,29 @@ export function qualityRule(ruleId: string): QualityRule {
 
 export function isCriticalSeverity(severity: string): boolean {
   return severity === 'critical';
+}
+
+/** Joins a persisted issue row to its rule metadata for the day-scoped preflight. */
+export function toPreflightIssue(row: {
+  ruleId: string | null;
+  source: string;
+  kind: string;
+  severity: string;
+  tradingDate: string | null;
+  classification?: string | null;
+}): PreflightIssue | null {
+  if (!row.ruleId) return null;
+  const rule = QUALITY_RULE_BY_ID.get(row.ruleId);
+  return {
+    ruleId: row.ruleId,
+    source: row.source,
+    kind: row.kind,
+    severity: row.severity as PreflightIssue['severity'],
+    tradingDate: row.tradingDate,
+    // An unknown critical rule fails closed rather than being silently ignored.
+    blocksPreflightWhenCritical: rule?.blocksPreflightWhenCritical ?? true,
+    classification: row.classification ?? null,
+  };
 }
 
 /**
@@ -230,6 +264,72 @@ export function systemIssue(
   input: Omit<SystemIssueFinding, 'dedupeKey'>,
 ): SystemIssueFinding {
   return { ...input, dedupeKey: issueDedupeKey(input) };
+}
+
+/**
+ * Discrete price factors a corporate action can produce. A genuine split or
+ * bonus lands on one of these; an ordinary 5% move does not.
+ */
+export const CORPORATE_ACTION_PRICE_FACTORS = [
+  0.05, 0.1, 0.2, 0.25, 1 / 3, 0.4, 0.5, 0.6, 2 / 3, 0.75, 0.8, 0.9, 0.95,
+  1.5, 2, 2.5, 3, 4, 5, 10,
+] as const;
+
+export type CorporateActionGapClassification =
+  | 'unconfirmed_action'
+  | 'market_move'
+  | 'unexplained_move';
+
+/** The nearest standard action factor, or null when the move is not action-like. */
+export function matchCorporateActionFactor(impliedFactor: number): number | null {
+  if (!Number.isFinite(impliedFactor) || impliedFactor <= 0) return null;
+  for (const factor of CORPORATE_ACTION_PRICE_FACTORS) {
+    const tolerance = Math.max(0.002, factor * 0.01);
+    if (Math.abs(impliedFactor - factor) <= tolerance) return factor;
+  }
+  return null;
+}
+
+/**
+ * A discontinuity is only a corporate-action candidate when it is larger than
+ * the index move. An action-like ratio is critical; other reviewed moves stay
+ * as warnings so a real market gap is visible without blocking the preflight.
+ */
+export function classifyCorporateActionGap(input: {
+  stockGapPct: number;
+  indexGapPct: number | null;
+  impliedFactor: number;
+}): {
+  classification: CorporateActionGapClassification;
+  matchedFactor: number | null;
+  excessGapPct: number;
+} {
+  const matchedFactor = matchCorporateActionFactor(input.impliedFactor);
+  const excessGapPct =
+    input.indexGapPct === null ? input.stockGapPct : input.stockGapPct - input.indexGapPct;
+  if (matchedFactor !== null && Math.abs(excessGapPct) > 3) {
+    return { classification: 'unconfirmed_action', matchedFactor, excessGapPct };
+  }
+  if (input.indexGapPct !== null && Math.abs(excessGapPct) <= 3) {
+    return { classification: 'market_move', matchedFactor, excessGapPct };
+  }
+  return { classification: 'unexplained_move', matchedFactor, excessGapPct };
+}
+
+/**
+ * Smallest positive difference between observed prices, capped to a sample.
+ * A granularity below the stored tick size is evidence that the tick is wrong.
+ */
+export function inferPriceGranularity(values: readonly number[]): number | null {
+  const sorted = [...new Set(values.filter((value) => Number.isFinite(value) && value > 0))].sort(
+    (left, right) => left - right,
+  );
+  let smallest = Number.POSITIVE_INFINITY;
+  for (let index = 1; index < sorted.length; index += 1) {
+    const difference = sorted[index]! - sorted[index - 1]!;
+    if (difference > 0 && difference < smallest) smallest = difference;
+  }
+  return Number.isFinite(smallest) ? Number(smallest.toFixed(6)) : null;
 }
 
 /** The opening range, entry cutoff and exit window are stricter than the day. */

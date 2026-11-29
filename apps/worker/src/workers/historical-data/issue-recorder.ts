@@ -25,11 +25,7 @@ export function issueKey(values: {
   });
 }
 
-/**
- * Writes one finding into the current-state ledger. The rule id is kept in the
- * payload and in the dedupe scope so two detectors sharing a kind stay distinct.
- */
-export async function recordIssue(values: {
+export type RecordIssueInput = {
   ruleId: string;
   severity: 'info' | 'warning' | 'critical';
   source: IssueSource;
@@ -37,17 +33,26 @@ export async function recordIssue(values: {
   instrumentId: string | null;
   scope: Record<string, unknown>;
   payload: Record<string, unknown>;
-}) {
+};
+
+/** Builds the finding without writing it, so a detector can sync a whole day at once. */
+export function buildIssue(values: RecordIssueInput) {
   const rule = qualityRule(values.ruleId);
-  await upsertSystemIssue(
-    systemIssue({
-      source: values.source,
-      kind: rule.issueType,
-      severity: values.severity,
-      providerId: values.providerId,
-      instrumentId: values.instrumentId,
-      scope: { ruleId: rule.ruleId, ...values.scope },
-      payload: { ruleId: rule.ruleId, ...values.payload },
-    }),
-  );
+  return systemIssue({
+    source: values.source,
+    kind: rule.issueType,
+    severity: values.severity,
+    providerId: values.providerId,
+    instrumentId: values.instrumentId,
+    scope: { ruleId: rule.ruleId, ...values.scope },
+    payload: { ruleId: rule.ruleId, ...values.payload },
+  });
+}
+
+/**
+ * Writes one finding into the current-state ledger. The rule id is kept in the
+ * payload and in the dedupe scope so two detectors sharing a kind stay distinct.
+ */
+export async function recordIssue(values: RecordIssueInput) {
+  await upsertSystemIssue(buildIssue(values));
 }

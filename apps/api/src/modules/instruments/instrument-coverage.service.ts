@@ -140,6 +140,7 @@ export class InstrumentCoverageService {
       payload: {
         from: body.from ?? '2022-01-01',
         to: body.to,
+        reconcile: true,
       },
       maxAttempts: 2,
     });
@@ -151,6 +152,7 @@ export class InstrumentCoverageService {
           instrumentIds: [instrumentId],
           from: body.from ?? '2022-01-01',
           to: body.to,
+          reconcile: true,
         },
         {
           jobId: jobRun.id,
