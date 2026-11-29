@@ -185,6 +185,8 @@ export interface EvaluationRunSummary {
   exits: number;
   skippedDays: number;
   noSignalDays: number;
+  excludedDays: number;
+  excludedInstruments: number;
 }
 
 export interface EvaluationRun {
@@ -230,6 +232,50 @@ export interface EvaluationResult {
   reasonCode: string | null;
   diagnostics: Record<string, unknown>;
   signalCount: number;
+}
+
+export interface EvaluationInstrumentEligibility {
+  id: string;
+  symbol: string;
+  name: string;
+  status: string;
+  selectable: boolean;
+  tradingDays: number;
+  completeDays: number;
+  providerGapDays: number;
+  unresolvedDays: number;
+  firstUnresolvedDate: string | null;
+  lastUnresolvedDate: string | null;
+}
+
+export interface EvaluationIndexReadiness {
+  id: string | null;
+  symbol: string | null;
+  status: string;
+  tradingDays: number;
+  completeDays: number;
+  providerGapDays: number;
+  unresolvedDays: number;
+}
+
+export interface EvaluationInstrumentList {
+  fromDate: string;
+  toDate: string;
+  tradingDays: number;
+  eligibleCount: number;
+  instruments: EvaluationInstrumentEligibility[];
+  index: EvaluationIndexReadiness;
+}
+
+export interface EvaluationExclusion {
+  id: string;
+  tradingDate: string;
+  instrumentId: string;
+  symbol: string;
+  name: string;
+  scope: string;
+  reasonCode: string;
+  evidence: Record<string, unknown>;
 }
 
 export interface ResearchSignal {

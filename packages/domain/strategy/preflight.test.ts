@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  assessCoverageReadiness,
   assessPreflight,
   assessPreflightDay,
   type PreflightIssue,
@@ -112,5 +113,73 @@ describe('day-scoped preflight', () => {
       issues: [omission, gap],
     });
     expect(results.map((result) => result.status)).toEqual(['eligible', 'excluded']);
+  });
+});
+
+describe('range coverage readiness', () => {
+  const days = ['2026-09-01', '2026-09-02', '2026-09-03'];
+  const complete = (tradingDate: string) => ({
+    tradingDate,
+    expectedBars: 375,
+    storedBars: 375,
+  });
+
+  it('is eligible when every trading day is complete', () => {
+    const result = assessCoverageReadiness({
+      tradingDays: days,
+      coverage: days.map(complete),
+      providerGapDates: [],
+    });
+    expect(result.status).toBe('eligible');
+    expect(result.completeDays).toBe(3);
+    expect(result.unresolvedDays).toBe(0);
+  });
+
+  it('exempts a classified provider omission instead of disqualifying the instrument', () => {
+    const result = assessCoverageReadiness({
+      tradingDays: days,
+      coverage: [complete(days[0]!), complete(days[2]!)],
+      providerGapDates: [days[1]!],
+    });
+    expect(result.status).toBe('eligible_with_provider_gaps');
+    expect(result.providerGapDays).toBe(1);
+    expect(result.unresolvedDays).toBe(0);
+  });
+
+  it('counts a partial day without an omission as unresolved', () => {
+    const result = assessCoverageReadiness({
+      tradingDays: days,
+      coverage: [
+        complete(days[0]!),
+        { tradingDate: days[1]!, expectedBars: 375, storedBars: 371 },
+        complete(days[2]!),
+      ],
+      providerGapDates: [],
+    });
+    expect(result.status).toBe('incomplete');
+    expect(result.unresolvedDays).toBe(1);
+    expect(result.firstUnresolvedDate).toBe(days[1]);
+    expect(result.lastUnresolvedDate).toBe(days[1]);
+  });
+
+  it('counts a missing coverage row as unresolved', () => {
+    const result = assessCoverageReadiness({
+      tradingDays: days,
+      coverage: [complete(days[0]!), complete(days[1]!)],
+      providerGapDates: [],
+    });
+    expect(result.status).toBe('incomplete');
+    expect(result.unresolvedDays).toBe(1);
+    expect(result.firstUnresolvedDate).toBe(days[2]);
+  });
+
+  it('reports no data when the instrument has neither coverage nor omissions', () => {
+    const result = assessCoverageReadiness({
+      tradingDays: days,
+      coverage: [],
+      providerGapDates: [],
+    });
+    expect(result.status).toBe('no_data');
+    expect(result.unresolvedDays).toBe(3);
   });
 });

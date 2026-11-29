@@ -8,7 +8,7 @@ import { DetailDialog } from '@/components/dashboard/detail-dialog';
 import { TableActionButton } from '@/components/dashboard/table-actions';
 import { Skeleton } from '@/components/ui/skeleton';
 import { IssueDetailContent } from './issue-detail';
-import type { IssuePreview } from '../issue-format';
+import { issueDescription, type IssuePreview } from '../issue-format';
 
 function IssueDialogSkeleton() {
   return (
@@ -80,7 +80,7 @@ export function IssueDialog({
       onOpenChange={handleOpenChange}
       trigger={<TableActionButton label="View issue" className="shrink-0" />}
       title={label(issue.kind)}
-      description={`${label(issue.source)} · ${issue.symbol ?? 'System-wide'}`}
+      description={issueDescription(issue.kind)}
       className="sm:max-w-2xl"
     >
       {failed ? (

@@ -153,7 +153,9 @@ const SETTING_LABELS: Record<string, string> = {
 /** Turns an enum or identifier into operator-facing words without leaking underscores. */
 export function humanize(value: string): string {
   const words = value
-    .split(/[_.]/)
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+    .split(/[_.\s-]/)
     .filter(Boolean)
     .map((token) => {
       const lower = token.toLowerCase();

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { apiFetch, getSession } from '@/lib/api';
-import type { EvaluationRun, Instrument, Paginated, StrategyDetail } from '@/lib/types';
+import type { EvaluationRun, Paginated, StrategyDetail } from '@/lib/types';
 import { formatDateTime, formatMoney, formatNumber } from '@/lib/format';
 import { label } from '@/lib/labels';
 import { readLimit, readOffset } from '@/lib/pagination';
@@ -51,11 +51,10 @@ export default async function StrategyEvaluationsPage({
   if (query.runFrom) search.set('from', query.runFrom);
   if (query.runTo) search.set('to', query.runTo);
 
-  const [strategy, runs, session, instrumentPage] = await Promise.all([
+  const [strategy, runs, session] = await Promise.all([
     apiFetch<StrategyDetail>(`/strategies/${id}`),
     apiFetch<Paginated<EvaluationRun>>(`/strategies/${id}/evaluation-runs?${search.toString()}`),
     getSession(),
-    apiFetch<Paginated<Instrument>>('/instruments?segment=NSE_EQ&limit=200'),
   ]);
   const isAdmin = session.user.role === 'admin';
   const runnable = strategy.versions
@@ -71,13 +70,6 @@ export default async function StrategyEvaluationsPage({
       runtimeStatus: version.runtimeStatus ?? 'unregistered',
       parameterHash:
         version.bindings.find((binding) => binding.role === 'parameters')?.payloadHash ?? null,
-    }));
-  const instruments = instrumentPage.items
-    .filter((instrument) => instrument.isSyncTarget && instrument.instrumentType === 'EQ')
-    .map((instrument) => ({
-      id: instrument.id,
-      symbol: instrument.tradingSymbol,
-      name: instrument.name,
     }));
   const from = originHref(`/strategies/${id}/evaluations`, query);
   const hasFilters = Boolean(query.status || query.runFrom || query.runTo);
@@ -103,7 +95,7 @@ export default async function StrategyEvaluationsPage({
               <Link href={detailHref(`/strategies/${id}`, back.href)}>Strategy detail</Link>
             </Button>
             {isAdmin ? (
-              <RunEvaluationDialog strategyId={id} versions={runnable} instruments={instruments} />
+              <RunEvaluationDialog strategyId={id} versions={runnable} />
             ) : null}
           </>
         }

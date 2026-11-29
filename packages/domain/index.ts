@@ -45,8 +45,11 @@ export {
   type VolumeSlotSample,
 } from './strategy/evaluation.js';
 export {
+  assessCoverageReadiness,
   assessPreflight,
   assessPreflightDay,
+  type InstrumentCoverageReadiness,
+  type InstrumentReadinessStatus,
   type PreflightDayAssessment,
   type PreflightDayStatus,
   type PreflightIssue,

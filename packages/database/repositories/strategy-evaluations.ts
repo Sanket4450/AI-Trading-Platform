@@ -13,9 +13,11 @@ import {
   signals,
   strategies,
   strategyConfigBindings,
+  strategyEvaluationExclusions,
   strategyEvaluationResults,
   strategyEvaluationRuns,
   strategyVersions,
+  systemIssues,
   tradingCalendar,
 } from '../schema/index.js';
 
@@ -278,6 +280,14 @@ export async function getEvaluationRunSummary(runId: string) {
       instrumentsWithSignals: sql<number>`count(distinct ${strategyEvaluationResults.instrumentId}) filter (where ${strategyEvaluationResults.status} = 'signal')::int`,
       skippedDays: sql<number>`count(*) filter (where ${strategyEvaluationResults.status} = 'skipped')::int`,
       noSignalDays: sql<number>`count(*) filter (where ${strategyEvaluationResults.status} = 'no_signal')::int`,
+      excludedDays: sql<number>`(
+        select count(*)::int from strategy_evaluation_exclusions e
+        where e.evaluation_run_id = ${runId}
+      )`,
+      excludedInstruments: sql<number>`(
+        select count(distinct e.instrument_id)::int from strategy_evaluation_exclusions e
+        where e.evaluation_run_id = ${runId}
+      )`,
       entries: sql<number>`(
         select count(*)::int from signals s
         where s.evaluation_run_id = ${runId} and s.signal_type = 'entry'
@@ -296,6 +306,8 @@ export async function getEvaluationRunSummary(runId: string) {
       instrumentsWithSignals: 0,
       skippedDays: 0,
       noSignalDays: 0,
+      excludedDays: 0,
+      excludedInstruments: 0,
       entries: 0,
       exits: 0,
     }
@@ -368,13 +380,23 @@ export interface EvaluationDaySignalInput {
   status: string;
 }
 
+export interface EvaluationDayExclusionInput {
+  instrumentId: string;
+  tradingDate: string;
+  scope: 'instrument' | 'market';
+  reasonCode: 'provider_omission';
+  evidence: Record<string, unknown>;
+}
+
 /** Replaces one run-day atomically so a retry cannot duplicate a decision. */
 export async function replaceEvaluationDay(input: {
   runId: string;
   tradingDate: string;
   results: EvaluationDayResultInput[];
   signals: EvaluationDaySignalInput[];
+  exclusions?: EvaluationDayExclusionInput[];
 }) {
+  const exclusions = input.exclusions ?? [];
   return db.transaction(async (tx) => {
     await tx
       .delete(signals)
@@ -391,6 +413,14 @@ export async function replaceEvaluationDay(input: {
         and(
           eq(strategyEvaluationResults.evaluationRunId, input.runId),
           eq(strategyEvaluationResults.tradingDate, input.tradingDate),
+        ),
+      );
+    await tx
+      .delete(strategyEvaluationExclusions)
+      .where(
+        and(
+          eq(strategyEvaluationExclusions.evaluationRunId, input.runId),
+          eq(strategyEvaluationExclusions.tradingDate, input.tradingDate),
         ),
       );
 
@@ -430,7 +460,24 @@ export async function replaceEvaluationDay(input: {
         })),
       );
     }
-    return { results: input.results.length, signals: input.signals.length };
+    if (exclusions.length > 0) {
+      await tx.insert(strategyEvaluationExclusions).values(
+        exclusions.map((row) => ({
+          id: uuidv7(),
+          evaluationRunId: input.runId,
+          tradingDate: row.tradingDate,
+          instrumentId: row.instrumentId,
+          scope: row.scope,
+          reasonCode: row.reasonCode,
+          evidence: row.evidence,
+        })),
+      );
+    }
+    return {
+      results: input.results.length,
+      signals: input.signals.length,
+      exclusions: exclusions.length,
+    };
   });
 }
 
@@ -440,7 +487,56 @@ export async function deleteEvaluationRunArtifacts(runId: string) {
     await tx
       .delete(strategyEvaluationResults)
       .where(eq(strategyEvaluationResults.evaluationRunId, runId));
+    await tx
+      .delete(strategyEvaluationExclusions)
+      .where(eq(strategyEvaluationExclusions.evaluationRunId, runId));
   });
+}
+
+export async function listEvaluationExclusions(filters: {
+  runId: string;
+  tradingDate?: string;
+  instrumentId?: string;
+  limit: number;
+  offset: number;
+}) {
+  const conditions = [eq(strategyEvaluationExclusions.evaluationRunId, filters.runId)];
+  if (filters.tradingDate) {
+    conditions.push(eq(strategyEvaluationExclusions.tradingDate, filters.tradingDate));
+  }
+  if (filters.instrumentId) {
+    conditions.push(eq(strategyEvaluationExclusions.instrumentId, filters.instrumentId));
+  }
+
+  const [items, totalRows] = await Promise.all([
+    db
+      .select({
+        id: strategyEvaluationExclusions.id,
+        tradingDate: strategyEvaluationExclusions.tradingDate,
+        instrumentId: strategyEvaluationExclusions.instrumentId,
+        symbol: instruments.tradingSymbol,
+        name: instruments.name,
+        scope: strategyEvaluationExclusions.scope,
+        reasonCode: strategyEvaluationExclusions.reasonCode,
+        evidence: strategyEvaluationExclusions.evidence,
+        createdAt: strategyEvaluationExclusions.createdAt,
+      })
+      .from(strategyEvaluationExclusions)
+      .innerJoin(instruments, eq(instruments.id, strategyEvaluationExclusions.instrumentId))
+      .where(and(...conditions))
+      .orderBy(
+        asc(strategyEvaluationExclusions.tradingDate),
+        asc(instruments.tradingSymbol),
+      )
+      .limit(filters.limit)
+      .offset(filters.offset),
+    db
+      .select({ total: sql<number>`count(*)::int` })
+      .from(strategyEvaluationExclusions)
+      .where(and(...conditions)),
+  ]);
+
+  return { items, total: totalRows[0]?.total ?? 0 };
 }
 
 export async function listEvaluationResults(filters: {
@@ -451,8 +547,7 @@ export async function listEvaluationResults(filters: {
   instrumentId?: string;
   limit: number;
   offset: number;
-}) {
-  const conditions = [eq(strategyEvaluationResults.evaluationRunId, filters.runId)];
+}) {  const conditions = [eq(strategyEvaluationResults.evaluationRunId, filters.runId)];
   if (filters.tradingDate) {
     conditions.push(eq(strategyEvaluationResults.tradingDate, filters.tradingDate));
   }
@@ -664,6 +759,46 @@ export async function getCoverageInRange(
         lte(instrumentDayCoverage.tradingDate, to),
       ),
     );
+}
+
+export interface ProviderOmissionRow {
+  instrumentId: string;
+  tradingDate: string;
+  issueId: string;
+  attempts: number | null;
+  classification: string | null;
+  firstSeenAt: Date;
+  lastSeenAt: Date;
+}
+
+/** Classified provider omissions for a range. Other provider-gap rows are still actionable. */
+export async function getProviderOmissionsInRange(
+  instrumentIds: string[],
+  from: string,
+  to: string,
+): Promise<ProviderOmissionRow[]> {
+  if (instrumentIds.length === 0) return [];
+  return db
+    .select({
+      instrumentId: sql<string>`${systemIssues.instrumentId}::text`,
+      tradingDate: sql<string>`${systemIssues.payload}->>'tradingDate'`,
+      issueId: systemIssues.id,
+      attempts: sql<number | null>`(${systemIssues.payload}->'repair'->>'attempts')::int`,
+      classification: sql<string | null>`${systemIssues.payload}->'repair'->>'classification'`,
+      firstSeenAt: systemIssues.firstSeenAt,
+      lastSeenAt: systemIssues.lastSeenAt,
+    })
+    .from(systemIssues)
+    .where(
+      and(
+        inArray(systemIssues.instrumentId, instrumentIds),
+        eq(systemIssues.source, 'ingestion'),
+        eq(systemIssues.kind, 'provider_gap'),
+        sql`${systemIssues.payload}->'repair'->>'classification' = 'provider_omission'`,
+        sql`${systemIssues.payload}->>'tradingDate' between ${from} and ${to}`,
+      ),
+    )
+    .orderBy(asc(sql`${systemIssues.payload}->>'tradingDate'`));
 }
 
 export async function getCorporateActionsInRange(

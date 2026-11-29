@@ -130,11 +130,13 @@ try {
       (SELECT count(*)::int
          FROM information_schema.tables
         WHERE table_schema = 'public'
-          AND table_name IN ('strategy_evaluation_runs', 'strategy_evaluation_results')) AS tables,
+          AND table_name IN ('strategy_evaluation_runs', 'strategy_evaluation_results',
+                             'strategy_evaluation_exclusions')) AS tables,
       (SELECT count(*)::int
          FROM pg_indexes
         WHERE schemaname = 'public'
           AND indexname IN ('uq_evaluation_runs_active', 'uq_evaluation_result_day',
+                            'uq_evaluation_exclusion_day',
                             'uq_signals_research_decision', 'uq_signals_live_decision')) AS indexes
   `;
 
@@ -203,7 +205,7 @@ try {
   `;
 
   const checks = [
-    { name: '58 logical tables', ok: schema.logical_tables === 58, value: schema.logical_tables },
+    { name: '59 logical tables', ok: schema.logical_tables === 59, value: schema.logical_tables },
     { name: 'materialized view present', ok: schema.matviews >= 1, value: schema.matviews },
     {
       name: 'candle partitions >= 63',
@@ -247,7 +249,7 @@ try {
     },
     {
       name: 'R3 evaluation tables and indexes exist',
-      ok: r3Objects.tables === 2 && r3Objects.indexes === 4,
+      ok: r3Objects.tables === 3 && r3Objects.indexes === 5,
       value: `${r3Objects.tables} tables / ${r3Objects.indexes} indexes`,
     },
     {

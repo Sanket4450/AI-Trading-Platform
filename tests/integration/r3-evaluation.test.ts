@@ -143,7 +143,7 @@ afterAll(async () => {
 });
 
 describe('R3 database and research pipeline', () => {
-  it('creates 58 tables, the evaluation objects and version 2', async () => {
+  it('creates 59 tables, the evaluation objects and version 2', async () => {
     const [schema] = await sql<{ tables: number }[]>`
       select count(*) filter (
         where relkind in ('r','p')
@@ -153,7 +153,7 @@ describe('R3 database and research pipeline', () => {
       from pg_class c
       where relnamespace = 'public'::regnamespace
     `;
-    expect(schema.tables).toBe(58);
+    expect(schema.tables).toBe(59);
 
     const version = await sql<{ code_ref: string; status: string; schema: unknown }[]>`
       select sv.code_ref, sv.status, sv.parameter_schema as schema
@@ -437,5 +437,34 @@ describe('R3 database and research pipeline', () => {
 
     const [orders] = await sql<{ count: number }[]>`select count(*)::int as count from orders`;
     expect(orders.count).toBe(0);
+
+    const exclusion = () =>
+      replaceEvaluationDay({
+        runId: created.run.id,
+        tradingDate: runDay,
+        results: [],
+        signals: [],
+        exclusions: [
+          {
+            instrumentId: equities[1]!.id,
+            tradingDate: runDay,
+            scope: 'instrument',
+            reasonCode: 'provider_omission',
+            evidence: { issueId: 'integration', classification: 'provider_omission' },
+          },
+        ],
+      });
+    await exclusion();
+    await exclusion();
+
+    const [exclusionCounts] = await sql<{ exclusions: number; results: number }[]>`
+      select
+        (select count(*)::int from strategy_evaluation_exclusions
+          where evaluation_run_id = ${created.run.id}) as exclusions,
+        (select count(*)::int from strategy_evaluation_results
+          where evaluation_run_id = ${created.run.id}) as results
+    `;
+    expect(exclusionCounts.exclusions).toBe(1);
+    expect(exclusionCounts.results).toBe(0);
   });
 });

@@ -8,7 +8,8 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import type { Queue } from 'bullmq';
-import { PAGINATION_DEFAULT_LIMIT, QUEUES } from '@ai-trading/domain';
+import { PAGINATION_DEFAULT_LIMIT, QUEUES, assessCoverageReadiness } from '@ai-trading/domain';
+import type { InstrumentCoverageReadiness } from '@ai-trading/domain';
 import {
   cancelEvaluationRun,
   createEvaluationRunWithJob,
@@ -16,10 +17,12 @@ import {
   deleteEvaluationRunAndJob,
   findActiveEvaluationRun,
   getConfigurationVersion,
+  getCoverageInRange,
   getEvaluationRun,
   getEvaluationRunRiskConfiguration,
   getEvaluationRunSummary,
   getNifty50IndexInstruments,
+  getProviderOmissionsInRange,
   getSignalForStrategy,
   getStrategy,
   getStrategySummary,
@@ -28,6 +31,7 @@ import {
   getTradingCalendarBounds,
   getTradingDaysInRange,
   listActiveResearchAccounts,
+  listEvaluationExclusions as listEvaluationExclusionRows,
   listEvaluationResults,
   listEvaluationRuns,
   listSignals,
@@ -48,12 +52,13 @@ import type { RequestMeta } from '../../common/http/request-meta.js';
 import type { CreateStrategyVersionDto } from './dto/create-strategy-version.dto.js';
 import type { CreateEvaluationRunDto } from './dto/create-evaluation-run.dto.js';
 import type {
+  EvaluationExclusionQueryDto,
+  EvaluationInstrumentQueryDto,
   EvaluationResultQueryDto,
   EvaluationRunQueryDto,
   RunSignalQueryDto,
   SignalQueryDto,
-} from './dto/evaluation-query.dto.js';
-import type { StrategyRuntimeDto } from './dto/strategy-response.dto.js';
+} from './dto/evaluation-query.dto.js';import type { StrategyRuntimeDto } from './dto/strategy-response.dto.js';
 
 const TERMINAL_RUN_STATUSES = new Set(['completed', 'failed', 'cancelled']);
 const MAX_EVALUATION_DAYS = 750;
@@ -273,9 +278,14 @@ export class StrategiesService {
       );
     }
 
-    const universe = await this.resolveUniverse(body.instrumentIds);
+    const days = await this.validateRunDates(body.fromDate, body.toDate);
 
-    await this.validateRunDates(body.fromDate, body.toDate);
+    const universe = await this.resolveUniverse(
+      body.instrumentIds,
+      body.fromDate,
+      body.toDate,
+      days.map((day) => day.tradingDate),
+    );
 
     const active = await findActiveEvaluationRun(version.id);
     if (active) {
@@ -368,19 +378,64 @@ export class StrategiesService {
     };
   }
 
-  private async resolveUniverse(instrumentIds?: string[]) {
+  private async resolveUniverse(
+    instrumentIds: string[] | undefined,
+    fromDate: string,
+    toDate: string,
+    tradingDays: string[],
+  ) {
     const equities = await getSyncTargetEquities();
     const byId = new Map(equities.map((equity) => [equity.id, equity]));
-    const requested = instrumentIds && instrumentIds.length > 0
-      ? [...new Set(instrumentIds)]
-      : equities.map((equity) => equity.id);
+    const requestedInput = [...new Set(instrumentIds ?? [])];
 
-    const unknown = requested.filter((id) => !byId.has(id));
+    const unknown = requestedInput.filter((id) => !byId.has(id));
     if (unknown.length > 0) {
       throw new UnprocessableEntityException({
         statusCode: 422,
         message: 'Every requested instrument must be an active sync-target equity',
         instrumentIds: unknown,
+      });
+    }
+
+    const { readinessById } = await this.coverageReadiness(
+      equities.map((equity) => equity.id),
+      fromDate,
+      toDate,
+      tradingDays,
+    );
+    const isSelectable = (id: string) => {
+      const status = readinessById.get(id)?.status;
+      return status === 'eligible' || status === 'eligible_with_provider_gaps';
+    };
+
+    const eligible = equities.filter((equity) => isSelectable(equity.id));
+    if (eligible.length === 0) {
+      throw new UnprocessableEntityException(
+        'No fully covered sync-target equity is available for this date range',
+      );
+    }
+
+    const requested =
+      requestedInput.length > 0 ? requestedInput : eligible.map((equity) => equity.id);
+
+    const ineligible = requested.filter((id) => !isSelectable(id));
+    if (ineligible.length > 0) {
+      throw new UnprocessableEntityException({
+        statusCode: 422,
+        message:
+          'Every requested instrument must be fully covered for the range; classified provider omissions are exempt',
+        instruments: ineligible.map((id) => {
+          const equity = byId.get(id);
+          const readiness = readinessById.get(id);
+          return {
+            id,
+            symbol: equity?.symbol ?? null,
+            status: readiness?.status ?? 'no_data',
+            unresolvedDays: readiness?.unresolvedDays ?? 0,
+            firstUnresolvedDate: readiness?.firstUnresolvedDate ?? null,
+            lastUnresolvedDate: readiness?.lastUnresolvedDate ?? null,
+          };
+        }),
       });
     }
 
@@ -397,12 +452,162 @@ export class StrategiesService {
     }
     const index = indexInstruments[0]!;
 
+    const excluded =
+      requestedInput.length > 0
+        ? []
+        : equities
+            .filter((equity) => !isSelectable(equity.id))
+            .map((equity) => ({
+              id: equity.id,
+              symbol: equity.symbol,
+              reason:
+                readinessById.get(equity.id)?.status === 'no_data'
+                  ? 'no_coverage'
+                  : 'incomplete_coverage',
+            }));
+
     return {
       market: { id: index.id, symbol: index.symbol, exchange: index.exchange },
       requestedIds: requested,
       resolved,
-      excluded: [],
+      excluded,
     };
+  }
+
+  /** Range coverage split into strict complete days and classified provider omissions. */
+  private async coverageReadiness(
+    instrumentIds: string[],
+    fromDate: string,
+    toDate: string,
+    tradingDays: string[],
+  ) {
+    const [coverage, omissions] = await Promise.all([
+      getCoverageInRange(instrumentIds, fromDate, toDate),
+      getProviderOmissionsInRange(instrumentIds, fromDate, toDate),
+    ]);
+
+    const coverageById = new Map<string, { tradingDate: string; expectedBars: number | null; storedBars: number | null }[]>();
+    for (const row of coverage) {
+      const list = coverageById.get(row.instrumentId) ?? [];
+      list.push(row);
+      coverageById.set(row.instrumentId, list);
+    }
+    const omissionsById = new Map<string, string[]>();
+    for (const row of omissions) {
+      const list = omissionsById.get(row.instrumentId) ?? [];
+      list.push(row.tradingDate);
+      omissionsById.set(row.instrumentId, list);
+    }
+
+    const readinessById = new Map<string, InstrumentCoverageReadiness>();
+    for (const instrumentId of instrumentIds) {
+      readinessById.set(
+        instrumentId,
+        assessCoverageReadiness({
+          tradingDays,
+          coverage: coverageById.get(instrumentId) ?? [],
+          providerGapDates: omissionsById.get(instrumentId) ?? [],
+        }),
+      );
+    }
+    return { readinessById };
+  }
+
+  async evaluationInstruments(strategyId: string, query: EvaluationInstrumentQueryDto) {
+    const strategy = await getStrategy(strategyId);
+    if (!strategy) throw new NotFoundException('Strategy not found');
+
+    const days = await this.validateRunDates(query.fromDate, query.toDate);
+    const tradingDays = days.map((day) => day.tradingDate);
+    const equities = await getSyncTargetEquities();
+    const indexInstruments = await getNifty50IndexInstruments();
+    const index = indexInstruments.length === 1 ? indexInstruments[0]! : null;
+
+    const ids = [
+      ...equities.map((equity) => equity.id),
+      ...(index ? [index.id] : []),
+    ];
+    const { readinessById } = await this.coverageReadiness(
+      ids,
+      query.fromDate,
+      query.toDate,
+      tradingDays,
+    );
+
+    const instruments = equities.map((equity) => {
+      const readiness = readinessById.get(equity.id)!;
+      return {
+        id: equity.id,
+        symbol: equity.symbol,
+        name: equity.name,
+        ...readiness,
+        selectable:
+          readiness.status === 'eligible' ||
+          readiness.status === 'eligible_with_provider_gaps',
+      };
+    });
+    const indexReadiness = index ? readinessById.get(index.id)! : null;
+    const indexDto =
+      index && indexReadiness
+        ? {
+            id: index.id,
+            symbol: index.symbol,
+            status: indexReadiness.status,
+            tradingDays: indexReadiness.tradingDays,
+            completeDays: indexReadiness.completeDays,
+            providerGapDays: indexReadiness.providerGapDays,
+            unresolvedDays: indexReadiness.unresolvedDays,
+          }
+        : {
+            id: null,
+            symbol: null,
+            status: 'no_data' as const,
+            tradingDays: tradingDays.length,
+            completeDays: 0,
+            providerGapDays: 0,
+            unresolvedDays: tradingDays.length,
+          };
+
+    return {
+      fromDate: query.fromDate,
+      toDate: query.toDate,
+      tradingDays: tradingDays.length,
+      eligibleCount: instruments.filter((instrument) => instrument.selectable).length,
+      instruments,
+      index: indexDto,
+    };
+  }
+
+  async listEvaluationExclusions(
+    strategyId: string,
+    runId: string,
+    query: EvaluationExclusionQueryDto,
+  ) {
+    await this.assertRunBelongsToStrategy(strategyId, runId);
+    const limit = query.limit ?? PAGINATION_DEFAULT_LIMIT;
+    const offset = query.offset ?? 0;
+    const result = await listEvaluationExclusionRows({
+      runId,
+      tradingDate: query.date,
+      instrumentId: query.instrumentId,
+      limit,
+      offset,
+    });
+    return offsetPage(
+      result.items.map((row) => ({
+        id: row.id,
+        tradingDate: row.tradingDate,
+        instrumentId: row.instrumentId,
+        symbol: row.symbol,
+        name: row.name,
+        scope: row.scope,
+        reasonCode: row.reasonCode,
+        evidence: row.evidence as Record<string, unknown>,
+      })),
+      result.total,
+      limit,
+      offset,
+    );
   }
 
   private async validateRunDates(fromDate: string, toDate: string) {

@@ -26,6 +26,7 @@ export function FormDialog({
   children,
   className,
   submitVariant = 'default',
+  onOpenChange,
 }: {
   trigger: ReactNode;
   title: string;
@@ -35,11 +36,18 @@ export function FormDialog({
   children: ReactNode;
   className?: string;
   submitVariant?: 'default' | 'outline' | 'destructive';
+  onOpenChange?: (open: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        onOpenChange?.(next);
+      }}
+    >
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className={cn('sm:max-w-lg', className)}>
         <DialogHeader>

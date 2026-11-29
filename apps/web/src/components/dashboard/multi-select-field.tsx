@@ -13,6 +13,10 @@ export type MultiSelectOption = {
   label: string;
   /** Secondary line, shown muted under the label. */
   description?: string;
+  /** Short trailing status such as "Complete" or "12 unresolved". */
+  hint?: string;
+  /** Disabled options stay visible so the operator can see why they cannot be chosen. */
+  disabled?: boolean;
 };
 
 /**
@@ -127,10 +131,15 @@ export function MultiSelectField({
                     type="button"
                     role="option"
                     aria-selected={isSelected}
+                    aria-disabled={option.disabled || undefined}
+                    disabled={option.disabled}
+                    title={option.description}
                     onClick={() => toggle(option.value)}
                     className={cn(
                       'hover:bg-muted flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left transition-colors',
                       isSelected && 'bg-muted/60',
+                      option.disabled &&
+                        'cursor-not-allowed opacity-55 hover:bg-transparent',
                     )}
                   >
                     <span
@@ -152,6 +161,11 @@ export function MultiSelectField({
                         </span>
                       ) : null}
                     </span>
+                    {option.hint ? (
+                      <span className="text-muted-foreground mt-0.5 shrink-0 text-[10px]">
+                        {option.hint}
+                      </span>
+                    ) : null}
                   </button>
                 );
               })

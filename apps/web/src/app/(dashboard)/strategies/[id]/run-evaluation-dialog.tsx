@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Play } from 'lucide-react';
 import { apiRequest } from '@/lib/api-browser';
 import { apiErrorMessage } from '@/lib/api-error';
@@ -13,7 +13,11 @@ import { MultiSelectField } from '@/components/dashboard/multi-select-field';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import type { EvaluationRun } from '@/lib/types';
+import type {
+  EvaluationInstrumentEligibility,
+  EvaluationInstrumentList,
+  EvaluationRun,
+} from '@/lib/types';
 
 export interface RunnableVersion {
   id: string;
@@ -21,12 +25,6 @@ export interface RunnableVersion {
   codeRef: string;
   runtimeStatus: string;
   parameterHash: string | null;
-}
-
-export interface RunnableInstrument {
-  id: string;
-  symbol: string;
-  name: string;
 }
 
 function isoDate(date: Date): string {
@@ -39,34 +37,79 @@ function defaultRange(): { from: string; to: string } {
   return { from: isoDate(from), to: isoDate(to) };
 }
 
+function readinessHint(instrument: EvaluationInstrumentEligibility): string {
+  if (instrument.status === 'eligible') return 'Complete';
+  if (instrument.status === 'eligible_with_provider_gaps') {
+    return `${instrument.providerGapDays} provider gap${instrument.providerGapDays === 1 ? '' : 's'}`;
+  }
+  if (instrument.status === 'no_data') return 'No data';
+  return `${instrument.unresolvedDays} unresolved`;
+}
+
 export function RunEvaluationDialog({
   strategyId,
   versions,
-  instruments = [],
 }: {
   strategyId: string;
   versions: RunnableVersion[];
-  instruments?: RunnableInstrument[];
 }) {
-  const range = defaultRange();
+  const [range] = useState(defaultRange);
+  const [open, setOpen] = useState(false);
+  const [fromDate, setFromDate] = useState(range.from);
+  const [toDate, setToDate] = useState(range.to);
   const [selectedVersionId, setSelectedVersionId] = useState(versions[0]?.id ?? '');
+  const [eligibility, setEligibility] = useState<EvaluationInstrumentList | null>(null);
+  const [eligibilityError, setEligibilityError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
   const selectedVersion =
     versions.find((version) => version.id === selectedVersionId) ?? versions[0] ?? null;
+
+  useEffect(() => {
+    if (!open) return;
+    if (!fromDate || !toDate || fromDate > toDate) {
+      setEligibility(null);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      setLoading(true);
+      setEligibilityError(null);
+      const params = new URLSearchParams({ fromDate, toDate });
+      apiRequest<EvaluationInstrumentList>(
+        `/strategies/${strategyId}/evaluation-instruments?${params.toString()}`,
+        { signal: controller.signal },
+      )
+        .then((result) => setEligibility(result))
+        .catch((error: unknown) => {
+          if (controller.signal.aborted) return;
+          setEligibility(null);
+          setEligibilityError(apiErrorMessage(error));
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setLoading(false);
+        });
+    }, 250);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [open, fromDate, toDate, strategyId]);
+
   const instrumentOptions = useMemo(
     () =>
-      [...instruments]
-        .sort((left, right) => left.symbol.localeCompare(right.symbol))
-        .map((instrument) => ({
-          value: instrument.id,
-          label: instrument.symbol,
-          description: instrument.name,
-        })),
-    [instruments],
+      (eligibility?.instruments ?? []).map((instrument) => ({
+        value: instrument.id,
+        label: instrument.symbol,
+        description: instrument.name,
+        hint: readinessHint(instrument),
+        disabled: !instrument.selectable,
+      })),
+    [eligibility],
   );
+
   const action = useFormMutation<EvaluationRun>((formData) => {
     const strategyVersionId = formString(formData, 'strategyVersionId');
-    const fromDate = formString(formData, 'fromDate');
-    const toDate = formString(formData, 'toDate');
     const capital = formString(formData, 'initialCapital');
     const note = formString(formData, 'note');
     const instrumentIds = formData
@@ -77,6 +120,12 @@ export function RunEvaluationDialog({
       request: async () => {
         if (!strategyVersionId || !fromDate || !toDate || !capital) {
           throw new Error('Version, dates and capital are required');
+        }
+        if (!eligibility || eligibility.fromDate !== fromDate || eligibility.toDate !== toDate) {
+          throw new Error('The coverage check is still running for this range');
+        }
+        if (eligibility.eligibleCount === 0) {
+          throw new Error('No fully covered instrument is available for this range');
         }
         const initialCapital = Number(capital);
         if (!Number.isFinite(initialCapital) || initialCapital <= 0) {
@@ -129,6 +178,7 @@ export function RunEvaluationDialog({
       }
       submitLabel="Queue evaluation"
       action={action}
+      onOpenChange={setOpen}
       className="sm:max-w-xl"
     >
       <FormField label="Strategy version" htmlFor="strategyVersionId">
@@ -151,10 +201,24 @@ export function RunEvaluationDialog({
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <FormField label="From date" htmlFor="fromDate">
-          <Input id="fromDate" name="fromDate" type="date" defaultValue={range.from} required />
+          <Input
+            id="fromDate"
+            name="fromDate"
+            type="date"
+            value={fromDate}
+            onChange={(event) => setFromDate(event.target.value)}
+            required
+          />
         </FormField>
         <FormField label="To date" htmlFor="toDate">
-          <Input id="toDate" name="toDate" type="date" defaultValue={range.to} required />
+          <Input
+            id="toDate"
+            name="toDate"
+            type="date"
+            value={toDate}
+            onChange={(event) => setToDate(event.target.value)}
+            required
+          />
         </FormField>
       </div>
       <FormField label="Initial capital (INR)" htmlFor="initialCapital">
@@ -174,18 +238,41 @@ export function RunEvaluationDialog({
       {instrumentOptions.length > 0 ? (
         <FormField label="Instruments" htmlFor="instrumentIds">
           <MultiSelectField
+            key={`${fromDate}:${toDate}`}
             id="instrumentIds"
             name="instrumentIds"
             options={instrumentOptions}
-            placeholder="All sync-target equities"
+            placeholder="All fully covered equities"
             searchPlaceholder="Search symbol or name…"
             emptyMessage="No sync-target equity matches."
           />
+          <p className="text-muted-foreground text-[11px]">
+            {loading
+              ? 'Checking coverage for this range…'
+              : eligibility
+                ? `${eligibility.eligibleCount} of ${eligibility.instruments.length} sync-target equities are fully covered for ${eligibility.fromDate} → ${eligibility.toDate}. Empty selects every eligible instrument; provider gaps are excluded, never inferred.`
+                : 'Choose a valid date range to load coverage.'}
+          </p>
+          {eligibility && eligibility.index.unresolvedDays > 0 ? (
+            <p className="text-warning text-[11px]">
+              {eligibility.index.symbol ?? 'The market index'} has{' '}
+              {eligibility.index.unresolvedDays} unresolved day
+              {eligibility.index.unresolvedDays === 1 ? '' : 's'}; those days will be skipped.
+            </p>
+          ) : null}
+          {eligibilityError ? (
+            <p className="text-destructive text-[11px]">{eligibilityError}</p>
+          ) : null}
         </FormField>
+      ) : eligibilityError ? (
+        <p className="text-destructive text-[11px]">{eligibilityError}</p>
+      ) : loading ? (
+        <p className="text-muted-foreground text-[11px]">Checking coverage for this range…</p>
       ) : null}
       <p className="text-muted-foreground text-xs">
-        Parameter and risk configuration versions are resolved and pinned by the API. The range is
-        limited to 750 calendar days.
+        Parameter and risk configuration versions are resolved and pinned by the API. Classified
+        provider gaps are excluded from results, not filled. The range is limited to 750 calendar
+        days.
       </p>
     </FormDialog>
   );

@@ -309,3 +309,42 @@ export const strategyEvaluationResults = pgTable(
     ),
   ],
 );
+
+/**
+ * Instrument-days removed from a run because they are classified provider omissions. They are not
+ * results: nothing was evaluated and nothing may be inferred from the missing bars.
+ */
+export const strategyEvaluationExclusions = pgTable(
+  'strategy_evaluation_exclusions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    evaluationRunId: uuid('evaluation_run_id').notNull(),
+    tradingDate: date('trading_date').notNull(),
+    instrumentId: uuid('instrument_id').notNull(),
+    scope: varchar('scope', { length: 20 }).notNull(),
+    reasonCode: varchar('reason_code', { length: 40 }).notNull(),
+    evidence: jsonb('evidence').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('uq_evaluation_exclusion_day').on(
+      table.evaluationRunId,
+      table.tradingDate,
+      table.instrumentId,
+    ),
+    index('idx_evaluation_exclusions_day').on(table.evaluationRunId, table.tradingDate),
+    index('idx_evaluation_exclusions_instrument').on(table.instrumentId),
+    check(
+      'chk_evaluation_exclusions_scope',
+      sql`${table.scope} in ('instrument','market')`,
+    ),
+    check(
+      'chk_evaluation_exclusions_reason',
+      sql`${table.reasonCode} in ('provider_omission')`,
+    ),
+    check(
+      'chk_evaluation_exclusions_evidence',
+      sql`jsonb_typeof(${table.evidence}) = 'object'`,
+    ),
+  ],
+);

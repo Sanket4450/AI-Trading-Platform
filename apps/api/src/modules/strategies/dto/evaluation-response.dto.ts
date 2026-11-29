@@ -20,6 +20,12 @@ export class EvaluationRunSummaryDto {
 
   @ApiProperty()
   noSignalDays!: number;
+
+  @ApiProperty()
+  excludedDays!: number;
+
+  @ApiProperty()
+  excludedInstruments!: number;
 }
 
 export class EvaluationRunDto {
@@ -218,6 +224,122 @@ export class ResearchSignalDetailDto extends ResearchSignalDto {
 export class ResearchSignalListResponseDto {
   @ApiProperty({ type: [ResearchSignalDto] })
   items!: ResearchSignalDto[];
+
+  @ApiProperty({ type: PaginationMetaDto })
+  page!: PaginationMetaDto;
+}
+
+export class EvaluationInstrumentReadinessDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ example: 'RELIANCE' })
+  symbol!: string;
+
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty({
+    enum: ['eligible', 'eligible_with_provider_gaps', 'incomplete', 'no_data'],
+  })
+  status!: string;
+
+  @ApiProperty({ description: 'True only when the instrument may be requested for the range.' })
+  selectable!: boolean;
+
+  @ApiProperty()
+  tradingDays!: number;
+
+  @ApiProperty()
+  completeDays!: number;
+
+  @ApiProperty({ description: 'Classified provider omissions excluded from the run.' })
+  providerGapDays!: number;
+
+  @ApiProperty({ description: 'Days with missing or partial coverage that are still resolvable.' })
+  unresolvedDays!: number;
+
+  @ApiProperty({ type: String, format: 'date', nullable: true })
+  firstUnresolvedDate!: string | null;
+
+  @ApiProperty({ type: String, format: 'date', nullable: true })
+  lastUnresolvedDate!: string | null;
+}
+
+export class EvaluationIndexReadinessDto {
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  id!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  symbol!: string | null;
+
+  @ApiProperty({
+    enum: ['eligible', 'eligible_with_provider_gaps', 'incomplete', 'no_data'],
+  })
+  status!: string;
+
+  @ApiProperty()
+  tradingDays!: number;
+
+  @ApiProperty()
+  completeDays!: number;
+
+  @ApiProperty()
+  providerGapDays!: number;
+
+  @ApiProperty()
+  unresolvedDays!: number;
+}
+
+export class EvaluationInstrumentListResponseDto {
+  @ApiProperty({ type: String, format: 'date' })
+  fromDate!: string;
+
+  @ApiProperty({ type: String, format: 'date' })
+  toDate!: string;
+
+  @ApiProperty()
+  tradingDays!: number;
+
+  @ApiProperty()
+  eligibleCount!: number;
+
+  @ApiProperty({ type: [EvaluationInstrumentReadinessDto] })
+  instruments!: EvaluationInstrumentReadinessDto[];
+
+  @ApiProperty({ type: EvaluationIndexReadinessDto })
+  index!: EvaluationIndexReadinessDto;
+}
+
+export class EvaluationExclusionDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ type: String, format: 'date' })
+  tradingDate!: string;
+
+  @ApiProperty({ format: 'uuid' })
+  instrumentId!: string;
+
+  @ApiProperty({ example: 'RELIANCE' })
+  symbol!: string;
+
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty({ enum: ['instrument', 'market'] })
+  scope!: string;
+
+  @ApiProperty({ enum: ['provider_omission'] })
+  reasonCode!: string;
+
+  @ApiProperty({ type: Object, additionalProperties: true })
+  evidence!: Record<string, unknown>;
+}
+
+export class EvaluationExclusionListResponseDto {
+  @ApiProperty({ type: [EvaluationExclusionDto] })
+  items!: EvaluationExclusionDto[];
 
   @ApiProperty({ type: PaginationMetaDto })
   page!: PaginationMetaDto;

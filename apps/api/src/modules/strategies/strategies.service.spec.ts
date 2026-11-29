@@ -86,10 +86,12 @@ const db = vi.hoisted(() => ({  createStrategyVersion: vi.fn<(...args: unknown[]
   deleteEvaluationRunAndJob: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   findActiveEvaluationRun: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   getConfigurationVersion: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  getCoverageInRange: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   getEvaluationRun: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   getEvaluationRunRiskConfiguration: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   getEvaluationRunSummary: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   getNifty50IndexInstruments: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  getProviderOmissionsInRange: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   getSignalForStrategy: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   getSyncTargetEquities: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   getTradingCalendarBounds: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
@@ -175,6 +177,10 @@ beforeEach(() => {
     toDate: '2027-12-31',
   });
   db.getTradingDaysInRange.mockResolvedValue([{ tradingDate: '2026-09-01' }]);
+  db.getCoverageInRange.mockResolvedValue([
+    { instrumentId: equityId, tradingDate: '2026-09-01', expectedBars: 375, storedBars: 375 },
+  ]);
+  db.getProviderOmissionsInRange.mockResolvedValue([]);
   db.getEvaluationRunSummary.mockResolvedValue({
     instrumentDays: 0,
     instrumentsWithSignals: 0,
@@ -182,6 +188,8 @@ beforeEach(() => {
     exits: 0,
     skippedDays: 0,
     noSignalDays: 0,
+    excludedDays: 0,
+    excludedInstruments: 0,
   });
   db.getEvaluationRunRiskConfiguration.mockResolvedValue({ version: 1, payload: {} });
 });
@@ -261,6 +269,57 @@ describe('createEvaluationRun', () => {
         meta,
       ),
     ).rejects.toThrow(/sync-target equity/i);
+  });
+
+  it('rejects a requested instrument that is not fully covered', async () => {
+    const { service } = harness();
+    db.getCoverageInRange.mockResolvedValue([
+      { instrumentId: equityId, tradingDate: '2026-09-01', expectedBars: 375, storedBars: 370 },
+    ]);
+
+    await expect(
+      service.createEvaluationRun(
+        strategyId,
+        {
+          strategyVersionId: body.strategyVersionId,
+          fromDate: body.fromDate,
+          toDate: body.toDate,
+          initialCapital: body.initialCapital,
+          instrumentIds: [equityId],
+        },
+        'actor',
+        meta,
+      ),
+    ).rejects.toThrow(/fully covered/i);
+  });
+
+  it('exempts a classified provider omission from range eligibility', async () => {
+    const { service } = harness();
+    db.getCoverageInRange.mockResolvedValue([]);
+    db.getProviderOmissionsInRange.mockResolvedValue([
+      {
+        instrumentId: equityId,
+        tradingDate: '2026-09-01',
+        issueId: 'issue-1',
+        attempts: 3,
+        classification: 'provider_omission',
+        firstSeenAt: new Date('2026-09-01T00:00:00.000Z'),
+        lastSeenAt: new Date('2026-09-02T00:00:00.000Z'),
+      },
+    ]);
+
+    const result = await service.evaluationInstruments(strategyId, {
+      fromDate: body.fromDate,
+      toDate: body.toDate,
+    });
+
+    expect(result.eligibleCount).toBe(1);
+    expect(result.instruments[0]).toMatchObject({
+      symbol: 'RELIANCE',
+      status: 'eligible_with_provider_gaps',
+      providerGapDays: 1,
+      selectable: true,
+    });
   });
 });
 

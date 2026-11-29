@@ -35,12 +35,16 @@ import { CreateStrategyVersionDto } from './dto/create-strategy-version.dto.js';
 import { CreateEvaluationRunDto } from './dto/create-evaluation-run.dto.js';
 import { EffectiveConfigQueryDto } from './dto/effective-config-query.dto.js';
 import {
+  EvaluationExclusionQueryDto,
+  EvaluationInstrumentQueryDto,
   EvaluationResultQueryDto,
   EvaluationRunQueryDto,
   RunSignalQueryDto,
   SignalQueryDto,
 } from './dto/evaluation-query.dto.js';
 import {
+  EvaluationExclusionListResponseDto,
+  EvaluationInstrumentListResponseDto,
   EvaluationResultListResponseDto,
   EvaluationRunDetailDto,
   EvaluationRunListResponseDto,
@@ -152,6 +156,22 @@ export class StrategiesController {
     );
   }
 
+  @Get(':id/evaluation-instruments')
+  @ApiOperation({
+    summary: 'List sync-target equities with range coverage readiness',
+    description:
+      'A classified provider omission is exempt; every other missing or partial day marks the instrument incomplete.',
+  })
+  @ApiParam({ name: 'id', format: 'uuid' })
+  @ApiOkResponse({ type: EvaluationInstrumentListResponseDto })
+  @ApiNotFoundResponse({ type: ErrorResponseDto, description: 'Strategy not found' })
+  evaluationInstruments(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: EvaluationInstrumentQueryDto,
+  ) {
+    return this.strategies.evaluationInstruments(id, query);
+  }
+
   @Post(':id/evaluation-runs')
   @HttpCode(202)
   @ApiOperation({ summary: 'Create and enqueue a research evaluation run (admin only)' })
@@ -211,6 +231,20 @@ export class StrategiesController {
     @Query() query: EvaluationResultQueryDto,
   ) {
     return this.strategies.listEvaluationResults(id, runId, query);
+  }
+
+  @Get(':id/evaluation-runs/:runId/exclusions')
+  @ApiOperation({ summary: 'List provider-gap instrument-days excluded from one run' })
+  @ApiParam({ name: 'id', format: 'uuid' })
+  @ApiParam({ name: 'runId', format: 'uuid' })
+  @ApiOkResponse({ type: EvaluationExclusionListResponseDto })
+  @ApiNotFoundResponse({ type: ErrorResponseDto, description: 'Run not found under the strategy' })
+  listEvaluationExclusions(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('runId', ParseUUIDPipe) runId: string,
+    @Query() query: EvaluationExclusionQueryDto,
+  ) {
+    return this.strategies.listEvaluationExclusions(id, runId, query);
   }
 
   @Get(':id/evaluation-runs/:runId/signals')

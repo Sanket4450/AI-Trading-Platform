@@ -357,8 +357,8 @@ Provider 1-minute gaps (70 bars across six days) remain unchanged and are not fi
   tick rounding) and the deterministic ORB session evaluator in `packages/strategies`.
 - Static registry keyed by `strategies.code`, `code_ref` parsing, deep schema equality and `ajv`
   parameter validation.
-- Migrations `0020_r3_strategy_evaluation.sql` and `0021_r3_drop_dead_columns.sql`; 58 logical
-  tables and one materialized view.
+- Migrations `0020_r3_strategy_evaluation.sql`, `0021_r3_drop_dead_columns.sql` and
+  `0024_r3_evaluation_exclusions.sql`; 59 logical tables and one materialized view.
 - `orb-15m` version 2 (`opening-range-breakout@1.0.0`) with the shared schema and bindings to the
   existing parameter, risk and system configuration versions. Version 1 remains `validated`.
 - `strategy-evaluation` job, worker processor and module registration, day-batched evaluation,
@@ -430,6 +430,26 @@ Provider holes are treated as evidence, never as missing values to fill.
   as warnings with the index gap and excess in the payload. The detector evaluates the union of the
   scan window and every date that already carries its finding, so a daily 10-day scan cannot delete
   older evidence. Known `announced`, `confirmed` and `applied` actions suppress the finding.
+
+### Evaluation eligibility and provider exclusions (2026-11-29)
+
+- **Only fully covered instruments are eligible.** `GET /strategies/:id/evaluation-instruments`
+  scores every sync-target equity over the selected range: a day is usable only when strict
+  coverage is complete, or when the day is a classified `provider_omission`. Any other missing or
+  partial day marks the instrument `incomplete` and the run dialog disables it with the unresolved
+  count. `POST /evaluation-runs` enforces the same rule with a `422` and per-instrument reasons; an
+  empty `instrumentIds` list resolves to every eligible instrument, not every sync target.
+- **Exemptions are day-scoped.** Instrument and index omissions are read from `system_issues`
+  (`source='ingestion'`, `kind='provider_gap'`, `repair.classification='provider_omission'`),
+  matching the existing R4 preflight contract. Unclassified `retry` gaps and every validation
+  `gap`/`missing_bar`/`coverage_shortfall` remain resolvable and disqualify the instrument.
+- **Excluded, not inferred.** `strategy_evaluation_exclusions` stores one row per removed
+  instrument-day with `scope='instrument'` or `scope='market'` (index omission), the issue id and
+  repair evidence. Excluded days are absent from `strategy_evaluation_results`, so they do not
+  count as instrument-days or skipped days. The run detail page shows the exclusion ledger and the
+  job result adds `coverage.excluded`.
+- **Range-only scope.** Eligibility checks `fromDate`–`toDate`; the pre-range warm-up sessions stay
+  a runtime `warmup` skip as before.
 
 ### Open checks
 

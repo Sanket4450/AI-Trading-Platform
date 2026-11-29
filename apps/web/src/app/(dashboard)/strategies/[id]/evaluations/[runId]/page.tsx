@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { FlaskConical } from 'lucide-react';
 import { apiFetch, getSession } from '@/lib/api';
 import type {
+  EvaluationExclusion,
   EvaluationResult,
   EvaluationRunDetail,
   Paginated,
@@ -113,8 +114,10 @@ export default async function EvaluationRunPage({
     resultStatus?: string;
     resultReason?: string;
     resultDate?: string;
+    exclusionDate?: string;
     signalOffset?: string | string[];
     resultOffset?: string | string[];
+    exclusionOffset?: string | string[];
     limit?: string | string[];
   }>;
 }) {
@@ -124,6 +127,7 @@ export default async function EvaluationRunPage({
   const limit = readLimit(query.limit);
   const signalOffset = readOffset(query.signalOffset);
   const resultOffset = readOffset(query.resultOffset);
+  const exclusionOffset = readOffset(query.exclusionOffset);
 
   const signalQuery = new URLSearchParams({
     limit: String(limit),
@@ -141,11 +145,18 @@ export default async function EvaluationRunPage({
   if (query.resultReason) resultQuery.set('reasonCode', query.resultReason);
   if (query.resultDate) resultQuery.set('date', query.resultDate);
 
+  const exclusionQuery = new URLSearchParams({
+    limit: String(limit),
+    offset: String(exclusionOffset),
+  });
+  if (query.exclusionDate) exclusionQuery.set('date', query.exclusionDate);
+
   const base = `/strategies/${id}/evaluation-runs/${runId}`;
-  const [run, signals, results, session] = await Promise.all([
+  const [run, signals, results, exclusions, session] = await Promise.all([
     apiFetch<EvaluationRunDetail>(base),
     apiFetch<Paginated<ResearchSignal>>(`${base}/signals?${signalQuery.toString()}`),
     apiFetch<Paginated<EvaluationResult>>(`${base}/results?${resultQuery.toString()}`),
+    apiFetch<Paginated<EvaluationExclusion>>(`${base}/exclusions?${exclusionQuery.toString()}`),
     getSession(),
   ]);
 
@@ -227,6 +238,12 @@ export default async function EvaluationRunPage({
           value={formatNumber(run.summary.skippedDays)}
           hint="Data-quality preflight"
           tone="danger"
+        />
+        <StatCard
+          label="Provider-gap days"
+          value={formatNumber(run.summary.excludedDays)}
+          hint={`${formatNumber(run.summary.excludedInstruments)} instruments · excluded, not inferred`}
+          tone="warning"
         />
         <StatCard
           label="No-signal days"
@@ -526,6 +543,97 @@ export default async function EvaluationRunPage({
                         <h4 className="mb-2 text-sm font-medium">Diagnostics</h4>
                         <JsonBlock value={result.diagnostics} />
                       </div>
+                    </DetailDialog>
+                  </TableActions>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </TableCard>
+
+      <TableCard
+        className="mt-4"
+        summary={
+          <TableSummary
+            items={[
+              {
+                label: 'Provider-gap exclusions',
+                value: formatNumber(exclusions.page.total),
+                hint: 'Excluded, never inferred',
+                tone: 'warning',
+              },
+              {
+                label: 'Showing',
+                value: formatNumber(exclusions.items.length),
+                hint: 'This page',
+                tone: 'info',
+              },
+            ]}
+          />
+        }
+        filters={
+          <TableFilters>
+            <DateFilter name="exclusionDate" defaultValue={query.exclusionDate} />
+          </TableFilters>
+        }
+        actions={<TableRefreshButton label="Refresh exclusions" />}
+        footer={
+          <Pagination
+            page={exclusions.page}
+            itemsCount={exclusions.items.length}
+            pathname={`/strategies/${id}/evaluations/${runId}`}
+            searchParams={query}
+            itemLabel="exclusions"
+            names={{ offset: 'exclusionOffset' }}
+            showPageSize={false}
+          />
+        }
+      >
+        {exclusions.items.length === 0 ? (
+          <div className="p-4">
+            <EmptyState
+              title="No provider-gap exclusions"
+              description="A classified provider omission removes the instrument-day from the run instead of recording a result."
+            />
+          </div>
+        ) : (
+          <Table containerClassName="overflow-auto">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Date</TableHead>
+                <TableHead>Instrument</TableHead>
+                <TableHead>Scope</TableHead>
+                <TableHead>Reason</TableHead>
+                <TableHead />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {exclusions.items.map((exclusion) => (
+                <TableRow key={exclusion.id}>
+                  <TableCell className="whitespace-nowrap text-xs">
+                    {exclusion.tradingDate}
+                  </TableCell>
+                  <TableCell>
+                    <p className="font-medium">{exclusion.symbol}</p>
+                    <p className="text-muted-foreground text-xs">{exclusion.name}</p>
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant="outline">
+                      {exclusion.scope === 'market' ? 'Market index' : 'Instrument'}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-xs">
+                    {label(exclusion.reasonCode, 'Provider omission')}
+                  </TableCell>
+                  <TableActions>
+                    <DetailDialog
+                      title={`${exclusion.symbol} · ${exclusion.tradingDate}`}
+                      description="Provider omission evidence"
+                      trigger={<TableActionButton label="View evidence" />}
+                      className="sm:max-w-2xl"
+                    >
+                      <JsonBlock value={exclusion.evidence} />
                     </DetailDialog>
                   </TableActions>
                 </TableRow>

@@ -393,6 +393,15 @@ No table was dropped. `domain_events`, `system_health_snapshots`, `notification_
 Money formatting keeps the web default of `INR`, and the system configuration payload keeps its
 global `baseCurrency` until the configuration surface is revisited. No table was dropped.
 
+## Evaluation exclusions (`0024_r3_evaluation_exclusions.sql`)
+
+Adds `strategy_evaluation_exclusions`: one row per instrument-day removed from an R3 run because
+the day is a classified provider omission. It is a new ledger, not a column change. The unique
+`(evaluation_run_id, trading_date, instrument_id)` index keeps day re-runs idempotent, and the
+`scope` check distinguishes an instrument omission (`instrument`) from an index omission that
+removed the day for the whole universe (`market`). Excluded days never appear in
+`strategy_evaluation_results`.
+
 ## Kept with a stated owner
 
 - `instruments.freeze_quantity` — R5 order slicing.

@@ -34,12 +34,15 @@ import {
   getInstrumentsByIds,
   getJobRun,
   getPriorTradingDaysBefore,
+  getProviderOmissionsInRange,
   getTradingDaysInRange,
   replaceEvaluationDay,
   updateEvaluationRun,
   updateJobRun,
+  type EvaluationDayExclusionInput,
   type EvaluationDayResultInput,
   type EvaluationDaySignalInput,
+  type ProviderOmissionRow,
 } from '@ai-trading/database';
 import { JobTrackingService } from '../../observability/job-tracking.service.js';
 
@@ -93,8 +96,7 @@ function toBar(row: {
   };
 }
 
-function diagnostics(input: {
-  reason: string;
+function diagnostics(input: {  reason: string;
   tradingDate: string;
   sessionOpen: string | null;
   sessionClose: string | null;
@@ -114,6 +116,30 @@ function diagnostics(input: {
     candidates: [],
     portfolio: { entries: 0, openPositions: 0 },
     ...(input.note ? { note: input.note } : {}),
+  };
+}
+
+function exclusionInput(
+  instrumentId: string,
+  tradingDate: string,
+  scope: 'instrument' | 'market',
+  omission: ProviderOmissionRow,
+  marketSymbol?: string,
+): EvaluationDayExclusionInput {
+  return {
+    instrumentId,
+    tradingDate,
+    scope,
+    reasonCode: 'provider_omission',
+    evidence: {
+      scope,
+      issueId: omission.issueId,
+      classification: omission.classification,
+      attempts: omission.attempts,
+      firstSeenAt: omission.firstSeenAt.toISOString(),
+      lastSeenAt: omission.lastSeenAt.toISOString(),
+      ...(marketSymbol ? { marketSymbol } : {}),
+    },
   };
 }
 
@@ -149,6 +175,7 @@ export class StrategyEvaluationService {
       const history = [...priorDays].reverse().concat(days);
       let completedDays = 0;
       let evaluated = 0;
+      let excluded = 0;
       let entries = 0;
       let exits = 0;
       const skippedByReason: Record<string, number> = {};
@@ -174,6 +201,7 @@ export class StrategyEvaluationService {
         const daySummary = await this.evaluateDay(context, day, previousDays);
         completedDays += 1;
         evaluated += daySummary.evaluated;
+        excluded += daySummary.excluded;
         entries += daySummary.entries;
         exits += daySummary.exits;
         for (const [reason, count] of Object.entries(daySummary.skippedByReason)) {
@@ -185,6 +213,7 @@ export class StrategyEvaluationService {
           total: days.length,
           tradingDate: day.tradingDate,
           evaluated: daySummary.evaluated,
+          excluded: daySummary.excluded,
           entries: daySummary.entries,
           exits: daySummary.exits,
         });
@@ -197,6 +226,7 @@ export class StrategyEvaluationService {
       const coverage = {
         instrumentDays: evaluated,
         skipped,
+        excluded,
         evaluablePct:
           evaluated === 0
             ? 0
@@ -222,7 +252,7 @@ export class StrategyEvaluationService {
         exits,
         coverage,
       });
-      return { days: completedDays, evaluated, entries, exits, coverage };
+      return { days: completedDays, evaluated, excluded, entries, exits, coverage };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.logger.error(`Evaluation ${evaluationRunId} failed: ${message}`);
@@ -381,6 +411,45 @@ export class StrategyEvaluationService {
       );
     }
 
+    // A classified provider omission is permanent evidence: the day is excluded, not inferred.
+    const omissions = await getProviderOmissionsInRange(allIds, tradingDate, tradingDate);
+    const omissionByInstrument = new Map(
+      omissions.map((omission) => [omission.instrumentId, omission]),
+    );
+    const indexOmission = omissionByInstrument.get(context.indexInstrument.id);
+    const exclusions: EvaluationDayExclusionInput[] = [];
+    if (indexOmission) {
+      for (const instrument of context.instruments) {
+        exclusions.push(
+          exclusionInput(
+            instrument.id,
+            tradingDate,
+            'market',
+            indexOmission,
+            context.indexInstrument.symbol,
+          ),
+        );
+      }
+      await replaceEvaluationDay({
+        runId: context.run.id,
+        tradingDate,
+        results: [],
+        signals: [],
+        exclusions,
+      });
+      return { evaluated: 0, excluded: exclusions.length, entries: 0, exits: 0, skippedByReason: {} };
+    }
+    for (const instrument of context.instruments) {
+      const omission = omissionByInstrument.get(instrument.id);
+      if (omission) {
+        exclusions.push(exclusionInput(instrument.id, tradingDate, 'instrument', omission));
+      }
+    }
+    const dayInstruments = context.instruments.filter(
+      (instrument) => !omissionByInstrument.has(instrument.id),
+    );
+    const dayInstrumentIds = dayInstruments.map((instrument) => instrument.id);
+
     const coverage = await getCoverageInRange(allIds, tradingDate, tradingDate);
     const coverageByInstrument = new Map(coverage.map((row) => [row.instrumentId, row]));
     const indexCoverage = coverageByInstrument.get(context.indexInstrument.id);
@@ -391,7 +460,7 @@ export class StrategyEvaluationService {
       return this.persistSkippedDay(
         context,
         tradingDate,
-        instrumentIds,
+        dayInstrumentIds,
         'index_insufficient_coverage',
         {
           expectedBars: null,
@@ -401,11 +470,13 @@ export class StrategyEvaluationService {
         },
         sessionOpenText,
         sessionCloseText,
+        undefined,
+        exclusions,
       );
     }
 
     const skips: PreflightSkip[] = [];
-    for (const instrument of context.instruments) {
+    for (const instrument of dayInstruments) {
       if (!coverageByInstrument.has(instrument.id)) {
         skips.push({
           instrumentId: instrument.id,
@@ -422,7 +493,7 @@ export class StrategyEvaluationService {
 
     // Load bars before the coverage verdict: a short day only skips an instrument
     // when the missing minute intersects a bar the strategy reads.
-    const covered = context.instruments.filter((instrument) =>
+    const covered = dayInstruments.filter((instrument) =>
       coverageByInstrument.has(instrument.id),
     );
     const candles = await getFinalCandlesForDay(
@@ -457,7 +528,7 @@ export class StrategyEvaluationService {
       return this.persistSkippedDay(
         context,
         tradingDate,
-        instrumentIds,
+        dayInstrumentIds,
         'index_insufficient_coverage',
         {
           expectedBars: null,
@@ -468,6 +539,7 @@ export class StrategyEvaluationService {
         sessionOpenText,
         sessionCloseText,
         `Index decision window is missing ${indexRequiredMissing.length} minute(s).`,
+        exclusions,
       );
     }
 
@@ -570,7 +642,7 @@ export class StrategyEvaluationService {
       },
     });
 
-    return this.persistDay(context, tradingDate, eligible, skips, evaluation, {
+    return this.persistDay(context, dayInstruments, tradingDate, eligible, skips, evaluation, {
       sessionOpenText,
       sessionCloseText,
       expectedBars: null,
@@ -579,6 +651,7 @@ export class StrategyEvaluationService {
       indexStoredBars: indexStored,
       coverageByInstrument,
       toleratedGapMinutes,
+      exclusions,
     });
   }
 
@@ -625,6 +698,7 @@ export class StrategyEvaluationService {
 
   private async persistDay(
     context: RunContext,
+    instruments: StrategyInstrument[],
     tradingDate: string,
     eligible: StrategyInstrument[],
     skips: PreflightSkip[],
@@ -638,12 +712,13 @@ export class StrategyEvaluationService {
       indexStoredBars: number | null;
       coverageByInstrument: Map<string, { expectedBars: number; storedBars: number }>;
       toleratedGapMinutes: Map<string, number>;
+      exclusions: EvaluationDayExclusionInput[];
     },
   ) {
     const results: EvaluationDayResultInput[] = [];
     const resultByInstrument = new Map(evaluation.results.map((result) => [result.instrumentId, result]));
 
-    for (const instrument of context.instruments) {
+    for (const instrument of instruments) {
       const row = input.coverageByInstrument.get(instrument.id);
       const skip = skips.find((item) => item.instrumentId === instrument.id);
       const evaluated = resultByInstrument.get(instrument.id);
@@ -730,6 +805,7 @@ export class StrategyEvaluationService {
       tradingDate,
       results,
       signals,
+      exclusions: input.exclusions,
     });
 
     const entries = signals.filter((signal) => signal.signalType === 'entry').length;
@@ -740,6 +816,7 @@ export class StrategyEvaluationService {
     }
     return {
       evaluated: results.length,
+      excluded: input.exclusions.length,
       entries,
       exits: signals.length - entries,
       skippedByReason,
@@ -755,6 +832,7 @@ export class StrategyEvaluationService {
     sessionOpen: string | null,
     sessionClose: string | null,
     note?: string,
+    exclusions: EvaluationDayExclusionInput[] = [],
   ) {
     const results: EvaluationDayResultInput[] = instrumentIds.map((instrumentId) => ({
       instrumentId,
@@ -770,9 +848,16 @@ export class StrategyEvaluationService {
         ...(note ? { note } : {}),
       }),
     }));
-    await replaceEvaluationDay({ runId: context.run.id, tradingDate, results, signals: [] });
+    await replaceEvaluationDay({
+      runId: context.run.id,
+      tradingDate,
+      results,
+      signals: [],
+      exclusions,
+    });
     return {
       evaluated: results.length,
+      excluded: exclusions.length,
       entries: 0,
       exits: 0,
       skippedByReason: { [reason]: results.length },

@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { SlidersHorizontal } from 'lucide-react';
 import { apiFetch, getSession } from '@/lib/api';
-import type { Instrument, Paginated, StrategyDetail } from '@/lib/types';
+import type { StrategyDetail } from '@/lib/types';
 import { formatDate, formatNumber } from '@/lib/format';
 import { label } from '@/lib/labels';
 import { backLinkFor, detailHref, type DetailSearchParams } from '@/lib/navigation';
@@ -43,10 +43,9 @@ export default async function StrategyDetailPage({
   const { id } = await params;
   const { from: fromParam } = await searchParams;
   const back = backLinkFor(fromParam, '/strategies');
-  const [detail, session, instrumentPage] = await Promise.all([
+  const [detail, session] = await Promise.all([
     apiFetch<StrategyDetail>(`/strategies/${id}`),
     getSession(),
-    apiFetch<Paginated<Instrument>>('/instruments?segment=NSE_EQ&limit=200'),
   ]);
 
   if (!detail) notFound();
@@ -56,13 +55,6 @@ export default async function StrategyDetailPage({
       (version.status === 'active' || version.status === 'validated') &&
       version.runtimeStatus === 'registered',
   );
-  const runnableInstruments = instrumentPage.items
-    .filter((instrument) => instrument.isSyncTarget && instrument.instrumentType === 'EQ')
-    .map((instrument) => ({
-      id: instrument.id,
-      symbol: instrument.tradingSymbol,
-      name: instrument.name,
-    }));
 
   return (
     <div>
@@ -99,7 +91,6 @@ export default async function StrategyDetailPage({
                     version.bindings.find((binding) => binding.role === 'parameters')?.payloadHash ??
                     null,
                 }))}
-                instruments={runnableInstruments}
               />
             ) : null}
             <CreateVersionDialog strategyId={detail.id} />

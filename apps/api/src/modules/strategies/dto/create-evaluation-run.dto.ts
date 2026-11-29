@@ -42,7 +42,8 @@ export class CreateEvaluationRunDto {
   @ApiPropertyOptional({
     type: [String],
     format: 'uuid',
-    description: 'Optional subset of sync-target equities; defaults to every sync-target equity.',
+    description:
+      'Optional subset of fully covered sync-target equities; defaults to every eligible equity for the range.',
     maxItems: 200,
   })
   @IsOptional()

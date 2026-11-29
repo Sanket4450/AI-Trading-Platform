@@ -21,6 +21,7 @@ export async function listInstruments(filters: {
   search?: string;
   segment?: string;
   activeOnly?: boolean;
+  syncTarget?: boolean;
   limit: number;
   offset: number;
 }) {
@@ -35,6 +36,9 @@ export async function listInstruments(filters: {
   }
   if (filters.segment) conditions.push(eq(instruments.segment, filters.segment));
   if (filters.activeOnly !== false) conditions.push(eq(instruments.isActive, true));
+  if (filters.syncTarget !== undefined) {
+    conditions.push(eq(instruments.isSyncTarget, filters.syncTarget));
+  }
 
   const [items, totalRows] = await Promise.all([
     db

@@ -24,6 +24,7 @@ export class InstrumentsService {
       search: query.search,
       segment: query.segment,
       activeOnly: query.active === undefined ? true : query.active === 'true',
+      syncTarget: query.syncTarget === undefined ? undefined : query.syncTarget === 'true',
       limit,
       offset,
     });

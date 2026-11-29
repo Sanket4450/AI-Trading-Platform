@@ -89,7 +89,8 @@ jobs:
 `strategy-evaluation` is the only `research` job type. It is operator-initiated, never scheduled,
 and runs with concurrency 1 on the `strategy-evaluation` queue so candle reads stay predictable. It
 emits one quantified `evaluate` progress event per trading day with
-`{ index, total, tradingDate, evaluated, entries, exits }`.
+`{ index, total, tradingDate, evaluated, excluded, entries, exits }`. The final result adds
+`coverage.excluded` for provider-omission instrument-days removed from the ledger.
 
 Adding a job or a stage means editing the catalog and the database check
 constraint in the same change.

@@ -85,9 +85,9 @@ Every API route is under `/api/v1`. All routes require a session except `GET /he
   import.
 - `instruments` (catalog) — fetch/data status, status summary, per-instrument issues, coverage
   detail, coverage day, day issues, coverage recompute, fetch preview/launch, fetch cancel.
-- `strategies` — list, summary, detail, versions, effective config, create version, evaluation run
-  create/list/detail/results/signals/cancel, strategy-wide signals and signal detail. Runtime status
-  resolves through `@ai-trading/strategies`.
+- `strategies` — list, summary, detail, versions, effective config, create version, range coverage
+  eligibility, evaluation run create/list/detail/results/exclusions/signals/cancel, strategy-wide
+  signals and signal detail. Runtime status resolves through `@ai-trading/strategies`.
 - `configuration` — list, summary, detail, diff, create, bind.
 - `jobs` — list, summary, detail, events, api calls, cancel.
 - `issues` — list, summary, detail.
@@ -147,8 +147,8 @@ Schedules run in `Asia/Kolkata` (`apps/worker/src/schedulers/market.scheduler.ts
 
 ## Data model
 
-- 58 logical tables and one materialized view (`mv_instrument_daily_stats`).
-- Migrations `0000`–`0021`. `0001`–`0021` are hand-written SQL; the runner records SHA-256
+- 59 logical tables and one materialized view (`mv_instrument_daily_stats`).
+- Migrations `0000`–`0024`. `0001`–`0024` are hand-written SQL; the runner records SHA-256
   checksums and refuses to run an edited applied migration.
 - Candle partitions cover 2022-01 through 2027-03 (63 partitions). Quote partitions cover 2026-01
   through 2027-03 (15 partitions). `ensure_market_partitions()` extends them.
@@ -160,8 +160,10 @@ Schedules run in `Asia/Kolkata` (`apps/worker/src/schedulers/market.scheduler.ts
 - `system_issues` is a current-state ledger: one active problem per row, cleared by the operation
   that later succeeds. There is no status history.
 - `strategy_evaluation_runs` and `strategy_evaluation_results` are the R3 research run ledger and
-  per-instrument-day explainability surface. `signals` stores research rows scoped by
-  `evaluation_run_id`; the live scope (`trading_session_id`) remains reserved for R5.
+  per-instrument-day explainability surface. `strategy_evaluation_exclusions` records classified
+  provider-omission instrument-days that were excluded from the run instead of evaluated.
+  `signals` stores research rows scoped by `evaluation_run_id`; the live scope
+  (`trading_session_id`) remains reserved for R5.
 - Reserved R4–R8 tables (`backtest_*`, `risk_decisions`, `orders`, `order_events`, `fills`,
   `positions`, `trade_costs`, `round_trip_trades`, reconciliations, promotion reviews) exist and are
   empty or unused.
@@ -263,7 +265,7 @@ is never computed on read.
 ## Verification and tests
 
 - `pnpm lint` runs Oxlint across all projects and `scripts/check-boundaries.mjs`.
-- `pnpm db:verify` expects 58 logical tables, one materialized view, at least 63 candle partitions,
+- `pnpm db:verify` expects 59 logical tables, one materialized view, at least 63 candle partitions,
   at least 15 quote partitions, 51 sync targets with status rows and primary mappings, 2191
   calendar days in 2022–2027, valid tick sizes, the evaluation tables/indexes, the seven dropped
   columns absent, `orb-15m` version 2 bound, exactly one NIFTY 50 index and zero live orders.
@@ -286,6 +288,10 @@ is never computed on read.
 - The R3 real-data gate is open: a real evaluation needs complete NIFTY 50 index coverage for the
   chosen range. The synthetic testcontainers proof covers the persistence path; a real run records
   `index_*` reasons when the index is incomplete.
+- Run creation accepts only sync-target equities that are fully covered for the range. A classified
+  provider omission (`provider_gap` + `classification=provider_omission`) is exempt: it neither
+  disqualifies the instrument nor produces a result row. Those instrument-days are written to
+  `strategy_evaluation_exclusions`; an index omission excludes the whole day for every instrument.
 - Provider gaps are repaired, classified and excluded, never filled. `historical-finalize` sweeps
   short days (monthly full-history sweep plus `POST /system/gaps/repair`); repeated identical
   refetches raise `provider_gap`. R3 gates on the bars it reads: a hole inside the decision window

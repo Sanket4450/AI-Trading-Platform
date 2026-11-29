@@ -62,6 +62,7 @@ const db = vi.hoisted(() => ({
   getInstrumentsByIds: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   getJobRun: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   getPriorTradingDaysBefore: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  getProviderOmissionsInRange: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   getTradingDaysInRange: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   replaceEvaluationDay: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   updateEvaluationRun: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
@@ -156,6 +157,7 @@ beforeEach(() => {
     },
   ]);
   db.getPriorTradingDaysBefore.mockResolvedValue([]);
+  db.getProviderOmissionsInRange.mockResolvedValue([]);
   db.getCoverageInRange.mockResolvedValue([
     { instrumentId: indexId, tradingDate: '2026-09-01', expectedBars: 375, storedBars: 375 },
     { instrumentId: equityId, tradingDate: '2026-09-01', expectedBars: 375, storedBars: 375 },
@@ -290,5 +292,71 @@ describe('strategy evaluation worker', () => {
       runId,
       expect.objectContaining({ status: 'cancelled' }),
     );
+  });
+
+  it('excludes an instrument day classified as a provider omission', async () => {
+    db.getCoverageInRange.mockResolvedValue([
+      { instrumentId: indexId, tradingDate: '2026-09-01', expectedBars: 375, storedBars: 375 },
+      { instrumentId: equityId, tradingDate: '2026-09-01', expectedBars: 375, storedBars: 370 },
+    ]);
+    db.getProviderOmissionsInRange.mockResolvedValue([
+      {
+        instrumentId: equityId,
+        tradingDate: '2026-09-01',
+        issueId: 'issue-1',
+        attempts: 3,
+        classification: 'provider_omission',
+        firstSeenAt: new Date('2026-09-01T00:00:00.000Z'),
+        lastSeenAt: new Date('2026-09-02T00:00:00.000Z'),
+      },
+    ]);
+
+    const service = new StrategyEvaluationService(tracker() as unknown as JobTrackingService);
+    const result = await service.run('strategy-evaluation', {
+      jobRunId,
+      evaluationRunId: runId,
+    });
+
+    const day = db.replaceEvaluationDay.mock.calls[0]![0] as {
+      results: unknown[];
+      exclusions: { instrumentId: string; scope: string; reasonCode: string }[];
+    };
+    expect(day.results).toHaveLength(0);
+    expect(day.exclusions).toHaveLength(1);
+    expect(day.exclusions[0]).toMatchObject({
+      instrumentId: equityId,
+      scope: 'instrument',
+      reasonCode: 'provider_omission',
+    });
+    expect(result).toMatchObject({ evaluated: 0, excluded: 1 });
+  });
+
+  it('excludes the whole day when the index day is a provider omission', async () => {
+    db.getProviderOmissionsInRange.mockResolvedValue([
+      {
+        instrumentId: indexId,
+        tradingDate: '2026-09-01',
+        issueId: 'issue-2',
+        attempts: 3,
+        classification: 'provider_omission',
+        firstSeenAt: new Date('2026-09-01T00:00:00.000Z'),
+        lastSeenAt: new Date('2026-09-02T00:00:00.000Z'),
+      },
+    ]);
+
+    const service = new StrategyEvaluationService(tracker() as unknown as JobTrackingService);
+    const result = await service.run('strategy-evaluation', {
+      jobRunId,
+      evaluationRunId: runId,
+    });
+
+    const day = db.replaceEvaluationDay.mock.calls[0]![0] as {
+      results: unknown[];
+      exclusions: { instrumentId: string; scope: string }[];
+    };
+    expect(day.results).toHaveLength(0);
+    expect(day.exclusions).toHaveLength(1);
+    expect(day.exclusions[0]).toMatchObject({ instrumentId: equityId, scope: 'market' });
+    expect(result).toMatchObject({ evaluated: 0, excluded: 1 });
   });
 });

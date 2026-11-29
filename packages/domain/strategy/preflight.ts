@@ -114,3 +114,85 @@ export function assessPreflight(input: {
     }),
   );
 }
+
+export type InstrumentReadinessStatus =
+  | 'eligible'
+  | 'eligible_with_provider_gaps'
+  | 'incomplete'
+  | 'no_data';
+
+export interface InstrumentCoverageReadiness {
+  readonly status: InstrumentReadinessStatus;
+  readonly tradingDays: number;
+  readonly completeDays: number;
+  readonly providerGapDays: number;
+  readonly unresolvedDays: number;
+  readonly firstUnresolvedDate: string | null;
+  readonly lastUnresolvedDate: string | null;
+}
+
+/**
+ * Range-scoped eligibility: a day is usable only when strict coverage is complete or the day is a
+ * classified provider omission, which is excluded rather than repaired.
+ */
+export function assessCoverageReadiness(input: {
+  tradingDays: readonly string[];
+  coverage: readonly {
+    tradingDate: string;
+    expectedBars: number | null;
+    storedBars: number | null;
+  }[];
+  providerGapDates: readonly string[];
+}): InstrumentCoverageReadiness {
+  const coverageByDate = new Map(
+    input.coverage.map((row) => [row.tradingDate, row]),
+  );
+  const providerGaps = new Set(input.providerGapDates);
+
+  let completeDays = 0;
+  let providerGapDays = 0;
+  let unresolvedDays = 0;
+  let firstUnresolvedDate: string | null = null;
+  let lastUnresolvedDate: string | null = null;
+
+  for (const tradingDate of input.tradingDays) {
+    const row = coverageByDate.get(tradingDate);
+    const complete =
+      row !== undefined &&
+      row.expectedBars !== null &&
+      row.expectedBars > 0 &&
+      row.storedBars === row.expectedBars;
+    if (complete) {
+      completeDays += 1;
+      continue;
+    }
+    if (providerGaps.has(tradingDate)) {
+      providerGapDays += 1;
+      continue;
+    }
+    unresolvedDays += 1;
+    if (firstUnresolvedDate === null) firstUnresolvedDate = tradingDate;
+    lastUnresolvedDate = tradingDate;
+  }
+
+  const tradingDays = input.tradingDays.length;
+  const hasEvidence = coverageByDate.size > 0 || providerGaps.size > 0;
+  const status: InstrumentReadinessStatus =
+    !hasEvidence
+      ? 'no_data'
+      : unresolvedDays > 0
+        ? 'incomplete'
+        : providerGapDays > 0
+          ? 'eligible_with_provider_gaps'
+          : 'eligible';
+
+  return {
+    status,
+    tradingDays,
+    completeDays,
+    providerGapDays,
+    unresolvedDays,
+    firstUnresolvedDate,
+    lastUnresolvedDate,
+  };
+}

@@ -1,4 +1,4 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsDateString, IsIn, IsOptional, IsUUID } from 'class-validator';
 import { OffsetQueryDto } from '../../../common/pagination/pagination.dto.js';
 import {
@@ -40,6 +40,28 @@ export class EvaluationResultQueryDto extends OffsetQueryDto {
   @IsOptional()
   @IsIn(EVALUATION_REASON_CODES)
   reasonCode?: string;
+
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
+  instrumentId?: string;
+}
+
+export class EvaluationInstrumentQueryDto {
+  @ApiProperty({ type: String, format: 'date', example: '2026-09-01' })
+  @IsDateString()
+  fromDate!: string;
+
+  @ApiProperty({ type: String, format: 'date', example: '2026-09-30' })
+  @IsDateString()
+  toDate!: string;
+}
+
+export class EvaluationExclusionQueryDto extends OffsetQueryDto {
+  @ApiPropertyOptional({ type: String, format: 'date' })
+  @IsOptional()
+  @IsDateString()
+  date?: string;
 
   @ApiPropertyOptional({ format: 'uuid' })
   @IsOptional()

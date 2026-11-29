@@ -1,15 +1,24 @@
 import Link from 'next/link';
 import type { SystemIssue } from '@/lib/types';
-import { formatDateTime } from '@/lib/format';
+import { formatClock, formatDate, formatDateTime, formatNumber } from '@/lib/format';
 import { label } from '@/lib/labels';
 import { detailHref } from '@/lib/navigation';
 import { Badge } from '@/components/ui/badge';
 import { StatusBadge } from '@/components/dashboard/status-badge';
 import { KeyValueGrid } from '@/components/dashboard/key-value-grid';
 import { JsonBlock } from '@/components/dashboard/json-block';
-import { asRecord, formatPayloadValue, issueError, issueWindow } from '../issue-format';
+import {
+  asRecord,
+  formatIssueScalar,
+  isGapRunList,
+  isRenderableIssueField,
+  issueError,
+  issueFieldLabel,
+  issueWindow,
+  type IssueGapRun,
+} from '../issue-format';
 
-/** Payload keys that get their own grouped presentation above the evidence list. */
+/** Payload keys that get their own grouped presentation above the readable field list. */
 const GROUPED_KEYS = new Set([
   'expected',
   'observed',
@@ -19,23 +28,11 @@ const GROUPED_KEYS = new Set([
   'from',
   'to',
   'tradingDate',
+  'windowStart',
+  'windowEnd',
+  'sessionOpen',
+  'sessionClose',
 ]);
-
-function StateValue({ value }: { value: unknown }) {
-  const record = asRecord(value);
-  if (!record) {
-    return <p className="break-words text-sm">{formatPayloadValue(value)}</p>;
-  }
-
-  return (
-    <KeyValueGrid
-      items={Object.entries(record).map(([key, entry]) => ({
-        label: label(key),
-        value: formatPayloadValue(entry),
-      }))}
-    />
-  );
-}
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
@@ -43,6 +40,70 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
       {children}
     </p>
   );
+}
+
+function GapRuns({ runs }: { runs: IssueGapRun[] }) {
+  return (
+    <ul className="space-y-1">
+      {runs.map((run, index) => (
+        <li
+          key={`${run.start}-${run.end}-${index}`}
+          className="flex flex-wrap items-baseline gap-x-2"
+        >
+          <span>{formatDate(run.start)}</span>
+          <span className="font-medium">
+            {formatClock(run.start)}–{formatClock(run.end)}
+          </span>
+          <span className="text-muted-foreground text-xs">
+            {formatNumber(run.minutes)} min missing
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ValueList({ field, values }: { field: string; values: unknown[] }) {
+  const visible = values.slice(0, 8);
+  return (
+    <div className="flex flex-wrap gap-1">
+      {visible.map((value, index) => (
+        <Badge key={`${String(value)}-${index}`} variant="outline">
+          {formatIssueScalar(field, value)}
+        </Badge>
+      ))}
+      {values.length > visible.length ? (
+        <Badge variant="outline">+{values.length - visible.length} more</Badge>
+      ) : null}
+    </div>
+  );
+}
+
+function IssueObject({ record }: { record: Record<string, unknown> }) {
+  const entries = Object.entries(record).filter(([key, value]) =>
+    isRenderableIssueField(key, value),
+  );
+  if (entries.length === 0) return <p className="text-sm">—</p>;
+  return (
+    <KeyValueGrid
+      items={entries.map(([key, value]) => ({
+        label: issueFieldLabel(key),
+        value: <IssueValue field={key} value={value} />,
+      }))}
+    />
+  );
+}
+
+function IssueValue({ field, value }: { field: string; value: unknown }) {
+  if (Array.isArray(value)) {
+    if (isGapRunList(value)) return <GapRuns runs={value} />;
+    if (value.every((item) => typeof item === 'string')) {
+      return <ValueList field={field} values={value} />;
+    }
+  }
+  const record = asRecord(value);
+  if (record) return <IssueObject record={record} />;
+  return <span className="break-words">{formatIssueScalar(field, value)}</span>;
 }
 
 /**
@@ -65,7 +126,9 @@ export function IssueDetailContent({
   const unknown = Array.isArray(issue.payload.unknown)
     ? issue.payload.unknown.filter((value): value is string => typeof value === 'string')
     : [];
-  const evidence = Object.entries(issue.payload).filter(([key]) => !GROUPED_KEYS.has(key));
+  const evidence = Object.entries(issue.payload).filter(
+    ([key, value]) => !GROUPED_KEYS.has(key) && isRenderableIssueField(key, value),
+  );
 
   return (
     <div className="space-y-4">
@@ -88,10 +151,10 @@ export function IssueDetailContent({
 
       <KeyValueGrid
         items={[
-          { label: 'Window', value: window ?? '—' },
-          { label: 'Occurrences', value: `${issue.occurrenceCount}×` },
-          { label: 'First seen', value: formatDateTime(issue.firstSeenAt) },
-          { label: 'Last seen', value: formatDateTime(issue.lastSeenAt) },
+          { label: 'Affected period', value: window ?? '—' },
+          { label: 'Times seen', value: `${formatNumber(issue.occurrenceCount)}×` },
+          { label: 'First detected', value: formatDateTime(issue.firstSeenAt) },
+          { label: 'Last detected', value: formatDateTime(issue.lastSeenAt) },
           ...(issue.providerCode
             ? [{ label: 'Provider', value: label(issue.providerCode) }]
             : []),
@@ -100,23 +163,23 @@ export function IssueDetailContent({
 
       {expected !== undefined || observed !== undefined || unknown.length > 0 ? (
         <section className="border-border/70 border-t pt-3">
-          <SectionLabel>Undetermined state</SectionLabel>
+          <SectionLabel>Expected vs observed</SectionLabel>
           <div className="space-y-3">
             {expected !== undefined ? (
               <div>
                 <p className="text-muted-foreground mb-1 text-xs">Expected</p>
-                <StateValue value={expected} />
+                <IssueValue field="expected" value={expected} />
               </div>
             ) : null}
             {observed !== undefined ? (
               <div>
                 <p className="text-muted-foreground mb-1 text-xs">Observed</p>
-                <StateValue value={observed} />
+                <IssueValue field="observed" value={observed} />
               </div>
             ) : null}
             {unknown.length > 0 ? (
               <div>
-                <p className="text-muted-foreground mb-1 text-xs">Unknown</p>
+                <p className="text-muted-foreground mb-1 text-xs">Not confirmed</p>
                 <div className="flex flex-wrap gap-1">
                   {unknown.map((entry) => (
                     <Badge key={entry} variant="outline">
@@ -132,11 +195,11 @@ export function IssueDetailContent({
 
       {evidence.length > 0 ? (
         <section className="border-border/70 border-t pt-3">
-          <SectionLabel>Evidence</SectionLabel>
+          <SectionLabel>Details</SectionLabel>
           <KeyValueGrid
             items={evidence.map(([key, value]) => ({
-              label: label(key),
-              value: formatPayloadValue(value),
+              label: issueFieldLabel(key),
+              value: <IssueValue field={key} value={value} />,
             }))}
           />
         </section>

@@ -7,6 +7,9 @@ describe('labels', () => {
     expect(humanize('historical_backfill')).toBe('Historical backfill');
     expect(humanize('invalid_ohlc')).toBe('Invalid OHLC');
     expect(humanize('session_open')).toBe('Session open');
+    expect(humanize('expectedBars')).toBe('Expected bars');
+    expect(humanize('maxGapMinutes')).toBe('Max gap minutes');
+    expect(humanize('ruleId')).toBe('Rule ID');
   });
 
   it('prefers explicit operator labels over generated words', () => {

@@ -56,6 +56,11 @@ strategy both import them so they cannot drift.
 - Every instrument-day produces a result row: `signal`, `no_signal` with a primary reason, or
   `skipped` with a data-quality reason. Diagnostics list up to 10 breakout candidates and the
   condition matrix.
+- A run may only include sync-target equities that are fully covered over the selected range. A
+  classified provider omission is exempt from that check, and excluded at runtime.
+- A classified provider-omission instrument-day is removed from the run instead of evaluated: no
+  result row is written and the day is recorded in `strategy_evaluation_exclusions`. An index
+  omission removes that day for every instrument. Nothing is filled or inferred.
 
 ## R3 assumptions and scope
 

@@ -183,7 +183,7 @@ pnpm build
 pnpm db:verify
 ```
 
-`pnpm db:verify` expects 58 logical tables, the R2/R3 tables and indexes, 51 sync targets with status
+`pnpm db:verify` expects 59 logical tables, the R2/R3 tables and indexes, 51 sync targets with status
 rows and primary mappings, a 2022–2027 calendar, valid tick sizes, `orb-15m` version 2 bound and zero
 orders.
 

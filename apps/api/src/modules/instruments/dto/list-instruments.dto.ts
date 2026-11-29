@@ -32,4 +32,12 @@ export class ListInstrumentsDto extends OffsetQueryDto {
   @IsOptional()
   @IsBooleanString()
   active?: string;
+
+  @ApiPropertyOptional({
+    enum: ['true', 'false'],
+    description: 'When true, only instruments marked as ingestion sync targets are returned.',
+  })
+  @IsOptional()
+  @IsBooleanString()
+  syncTarget?: string;
 }
