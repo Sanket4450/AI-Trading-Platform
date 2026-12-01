@@ -111,12 +111,28 @@ export class InstrumentIngestionService {
       window.to < window.from ? [] : monthChunks(window.from, window.to);
     const coverageMonths = await getCoverageMonths(
       [instrument.instrumentId],
-      from,
-      to,
+      window.from,
+      window.to,
     );
+    const calendar = await getTradingSessionsForRange(window.from, window.to);
+    const sessionsByMonth = new Map<string, number>();
+    let sessions = 0;
+    for (const row of calendar) {
+      if (!row.is_trading_day) continue;
+      sessions += 1;
+      const month = row.trading_date.slice(0, 7);
+      sessionsByMonth.set(month, (sessionsByMonth.get(month) ?? 0) + 1);
+    }
+    // A month is complete only when coverage has a row for every scheduled
+    // session. A stale month whose newest sessions have no row is a gap.
     const completeMonths = new Set(
       coverageMonths
-        .filter((row) => row.total > 0 && row.complete === row.total)
+        .filter(
+          (row) =>
+            row.total > 0 &&
+            row.complete === row.total &&
+            row.total === sessionsByMonth.get(row.month),
+        )
         .map((row) => row.month),
     );
     const uniqueMonths = new Map<string, MonthChunk>();
@@ -130,8 +146,6 @@ export class InstrumentIngestionService {
         requestCount += 1;
       }
     }
-    const calendar = await getTradingSessionsForRange(from, to);
-    const sessions = calendar.filter((row) => row.is_trading_day).length;
     return {
       instrumentCount: 1,
       resolved: instrument.externalKey ? 1 : 0,

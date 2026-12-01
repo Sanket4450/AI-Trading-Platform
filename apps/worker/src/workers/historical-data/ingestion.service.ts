@@ -205,11 +205,30 @@ export class IngestionService {
     });
 
     const chunks = monthChunks(from, to);
+    // Coverage stops at the last recompute, so sessions that elapsed since then
+    // have no row and used to make their month look complete. Refresh the
+    // uncovered edge before planning so the skip decision and the gap baseline
+    // both use the latest stored state.
+    let coverageRows = await getCoverageInRange([instrumentId], from, to);
+    const lastCovered = coverageRows.reduce<string | null>(
+      (latest, row) =>
+        latest === null || row.tradingDate > latest ? row.tradingDate : latest,
+      null,
+    );
+    if (lastCovered !== null && lastCovered < to) {
+      this.tracking.progress(jobRunId, 'prepare', {
+        phase: 'coverage-recompute',
+        from: lastCovered,
+        to,
+      });
+      await this.quality.recomputeCoverage(instrumentId, lastCovered, to);
+      coverageRows = await getCoverageInRange([instrumentId], from, to);
+    }
     const coverageBefore = new Map<
       string,
       { storedBars: number; expectedBars: number; fingerprint: string | null }
     >();
-    for (const row of await getCoverageInRange([instrumentId], from, to)) {
+    for (const row of coverageRows) {
       coverageBefore.set(row.tradingDate, {
         storedBars: row.storedBars,
         expectedBars: row.expectedBars,
@@ -350,6 +369,71 @@ export class IngestionService {
     });
     this.tracking.enterStage(jobRunId, 'finalize');
 
+    // A stale month projection or an empty intraday response can leave today
+    // without bars even though the run fetched the earlier days. Recheck the
+    // running session on its own so the first refresh fills it, not the second.
+    if (!cancelled && to === istToday()) {
+      await this.quality.recomputeCoverage(instrumentId, to, to);
+      const [currentDay] = await getCoverageInRange([instrumentId], to, to);
+      if (currentDay && currentDay.storedBars < currentDay.expectedBars) {
+        try {
+          const repair = await this.runChunk({
+            jobRunId,
+            providerId: provider.id,
+            instrumentId,
+            externalKey: mapping.externalKey,
+            from: to,
+            to,
+            chunkIndex: 0,
+            chunkCount: 1,
+            mode: 'force',
+          });
+          fetched += repair.fetched;
+          written += repair.written;
+          rejected += repair.rejected;
+          this.tracking.progress(jobRunId, 'finalize', {
+            phase: 'current-day',
+            from: to,
+            to,
+            fetched: repair.fetched,
+            written: repair.written,
+          });
+        } catch (error) {
+          failedChunks += 1;
+          const classification = classifyUpstoxError(error);
+          const fatal = ['reference', 'auth', 'permission', 'contract'].includes(
+            classification.kind,
+          );
+          await this.issue({
+            ruleId: 'DQ-026',
+            severity: fatal ? 'critical' : 'warning',
+            providerId: provider.id,
+            instrumentId,
+            source: 'ingestion',
+            scope: { from: to, to },
+            payload: {
+              from: to,
+              to,
+              error: {
+                kind: classification.kind,
+                code: classification.errorCode,
+                message: classification.message,
+                retryable: classification.retryable,
+                retryAfterSeconds: classification.retryAfterSeconds,
+                attempts: this.config.get<number>('UPSTOX_MAX_ATTEMPTS', 5),
+              },
+            },
+          });
+          this.tracking.warning(jobRunId, 'finalize', {
+            from: to,
+            to,
+            code: classification.kind,
+            retryable: classification.retryable,
+          });
+        }
+      }
+    }
+
     const status = cancelled
       ? 'cancelled'
       : failedChunks === 0
@@ -417,35 +501,21 @@ export class IngestionService {
     await correctStalledFetchStatus(instrumentId, fetchStatusFromRun(latest));
   }
 
-  private async runChunk(input: ChunkInput) {
-    const started = Date.now();
-    await this.limiter.acquire();
-    const client = this.client(input.jobRunId);
-    const response = await this.withRetry(() =>
-      client.fetchHistoricalCandles({
-        instrumentKey: input.externalKey,
-        from: input.from,
-        to: input.to,
-        unit: 'minutes',
-        interval: 1,
-        instrumentId: input.instrumentId,
-      }),
-    );
-
+  private async recordCandlePayload(
+    input: ChunkInput,
+    response: UpstoxCandleResponse,
+    request: {
+      endpoint: string;
+      fingerprint: string;
+      requestParams: Record<string, unknown>;
+    },
+  ): Promise<string> {
     const serialized = JSON.stringify(response);
     const raw = await createRawProviderPayload({
       providerId: input.providerId,
-      endpoint: '/v3/historical-candle/:instrument_key/minutes/1/:to/:from',
-      requestFingerprint: sha256Hex(
-        `${input.providerId}|${input.externalKey}|minutes|1|${input.from}|${input.to}`,
-      ),
-      requestParams: {
-        instrumentKey: input.externalKey,
-        from: input.from,
-        to: input.to,
-        unit: 'minutes',
-        interval: 1,
-      },
+      endpoint: request.endpoint,
+      requestFingerprint: sha256Hex(request.fingerprint),
+      requestParams: request.requestParams,
       payload: response,
       payloadBytes: Buffer.byteLength(serialized, 'utf8'),
       payloadSha256: sha256Hex(serialized),
@@ -459,28 +529,111 @@ export class IngestionService {
             1000,
       ),
     });
+    return raw.id;
+  }
 
-    let parsed: UpstoxCandleResponse;
-    try {
-      parsed = parseCandleEnvelope(response);
-    } catch (error) {
-      await this.issue({
-        ruleId: 'DQ-008',
-        severity: 'critical',
-        providerId: input.providerId,
-        instrumentId: input.instrumentId,
-        source: 'ingestion',
-        scope: { from: input.from, to: input.to },
-        payload: {
+  /**
+   * The historical endpoint does not return the running IST date, so a chunk
+   * that reaches today is split: history through yesterday and today from the
+   * intraday endpoint. Both requests are archived and rate limited.
+   */
+  private async fetchChunkSources(input: ChunkInput) {
+    const client = this.client(input.jobRunId);
+    const today = istToday();
+    const includesToday = input.from <= today && today <= input.to;
+    const historicalTo = includesToday ? addDays(today, -1) : input.to;
+    const sources: { response: UpstoxCandleResponse; rawPayloadId: string }[] =
+      [];
+
+    if (!includesToday || historicalTo >= input.from) {
+      await this.limiter.acquire();
+      const response = await this.withRetry(() =>
+        client.fetchHistoricalCandles({
+          instrumentKey: input.externalKey,
           from: input.from,
-          to: input.to,
-          message:
-            error instanceof Error ? error.message : 'Candle contract failure',
-          rawPayloadId: raw.id,
-        },
+          to: historicalTo,
+          unit: 'minutes',
+          interval: 1,
+          instrumentId: input.instrumentId,
+        }),
+      );
+      sources.push({
+        response,
+        rawPayloadId: await this.recordCandlePayload(input, response, {
+          endpoint: '/v3/historical-candle/:instrument_key/minutes/1/:to/:from',
+          fingerprint: `${input.providerId}|${input.externalKey}|minutes|1|${input.from}|${historicalTo}`,
+          requestParams: {
+            instrumentKey: input.externalKey,
+            from: input.from,
+            to: historicalTo,
+            unit: 'minutes',
+            interval: 1,
+          },
+        }),
       });
-      throw error;
     }
+
+    if (includesToday) {
+      await this.limiter.acquire();
+      const response = await this.withRetry(() =>
+        client.fetchIntradayCandles({
+          instrumentKey: input.externalKey,
+          unit: 'minutes',
+          interval: 1,
+          instrumentId: input.instrumentId,
+        }),
+      );
+      sources.push({
+        response,
+        rawPayloadId: await this.recordCandlePayload(input, response, {
+          endpoint: '/v3/historical-candle/intraday/:instrument_key/minutes/1',
+          fingerprint: `${input.providerId}|${input.externalKey}|minutes|1|intraday|${today}`,
+          requestParams: {
+            instrumentKey: input.externalKey,
+            unit: 'minutes',
+            interval: 1,
+          },
+        }),
+      });
+    }
+
+    return sources;
+  }
+
+  private async runChunk(input: ChunkInput) {
+    const started = Date.now();
+    const sources = await this.fetchChunkSources(input);
+
+    const parsedSources = [];
+    for (const source of sources) {
+      try {
+        parsedSources.push({
+          rawPayloadId: source.rawPayloadId,
+          parsed: parseCandleEnvelope(source.response),
+        });
+      } catch (error) {
+        await this.issue({
+          ruleId: 'DQ-008',
+          severity: 'critical',
+          providerId: input.providerId,
+          instrumentId: input.instrumentId,
+          source: 'ingestion',
+          scope: { from: input.from, to: input.to },
+          payload: {
+            from: input.from,
+            to: input.to,
+            message:
+              error instanceof Error ? error.message : 'Candle contract failure',
+            rawPayloadId: source.rawPayloadId,
+          },
+        });
+        throw error;
+      }
+    }
+    const fetched = parsedSources.reduce(
+      (total, source) => total + source.parsed.data.candles.length,
+      0,
+    );
 
     const sessions = await this.sessions(input.from, input.to);
     for (const tradingDate of sessions.keys()) {
@@ -499,75 +652,77 @@ export class IngestionService {
       { count: number; sample: unknown[]; closes: number[] }
     >();
 
-    for (const candle of parsed.data.candles) {
-      let tradingDate: string;
-      try {
-        tradingDate = istTradingDate(parseCandleTimestamp(candle[0]));
-      } catch {
-        rejected += 1;
-        continue;
-      }
-      const session = sessions.get(tradingDate) ?? null;
-      if (!session) {
-        rejected += 1;
-        await this.issue({
-          ruleId: 'DQ-005',
-          severity: 'critical',
-          providerId: input.providerId,
+    for (const source of parsedSources) {
+      for (const candle of source.parsed.data.candles) {
+        let tradingDate: string;
+        try {
+          tradingDate = istTradingDate(parseCandleTimestamp(candle[0]));
+        } catch {
+          rejected += 1;
+          continue;
+        }
+        const session = sessions.get(tradingDate) ?? null;
+        if (!session) {
+          rejected += 1;
+          await this.issue({
+            ruleId: 'DQ-005',
+            severity: 'critical',
+            providerId: input.providerId,
+            instrumentId: input.instrumentId,
+            source: 'validation',
+            scope: { tradingDate },
+            payload: {
+              tradingDate,
+              timestamp: candle[0],
+              reason: 'candle on a non-trading day',
+            },
+          });
+          continue;
+        }
+        const result = normalizeCandle(candle, {
           instrumentId: input.instrumentId,
-          source: 'validation',
-          scope: { tradingDate },
-          payload: {
-            tradingDate,
-            timestamp: candle[0],
-            reason: 'candle on a non-trading day',
-          },
+          sourceProviderId: input.providerId,
+          rawPayloadId: source.rawPayloadId,
+          session,
+          isFinal: true,
         });
-        continue;
+        if (!result.ok) {
+          rejected += 1;
+          await this.issue({
+            ruleId: result.reason === 'outside_session' ? 'DQ-005' : 'DQ-007',
+            severity: 'critical',
+            providerId: input.providerId,
+            instrumentId: input.instrumentId,
+            source: 'validation',
+            scope: {
+              tradingDate,
+              windowStart: session.open.toISOString(),
+              windowEnd: session.close.toISOString(),
+            },
+            payload: {
+              tradingDate,
+              windowStart: session.open.toISOString(),
+              windowEnd: session.close.toISOString(),
+              reason: result.reason,
+              message: result.error,
+              tuple: candle,
+            },
+          });
+          continue;
+        }
+        const validation = validateNormalizedCandle(result.row, tickSize);
+        if (!validation.ok && validation.reason === 'invalid_price') {
+          const entry = misaligned.get(tradingDate) ?? {
+            count: 0,
+            sample: candle,
+            closes: [],
+          };
+          entry.count += 1;
+          if (entry.closes.length < 50) entry.closes.push(Number(result.row.close));
+          misaligned.set(tradingDate, entry);
+        }
+        normalized.push(result.row);
       }
-      const result = normalizeCandle(candle, {
-        instrumentId: input.instrumentId,
-        sourceProviderId: input.providerId,
-        rawPayloadId: raw.id,
-        session,
-        isFinal: true,
-      });
-      if (!result.ok) {
-        rejected += 1;
-        await this.issue({
-          ruleId: result.reason === 'outside_session' ? 'DQ-005' : 'DQ-007',
-          severity: 'critical',
-          providerId: input.providerId,
-          instrumentId: input.instrumentId,
-          source: 'validation',
-          scope: {
-            tradingDate,
-            windowStart: session.open.toISOString(),
-            windowEnd: session.close.toISOString(),
-          },
-          payload: {
-            tradingDate,
-            windowStart: session.open.toISOString(),
-            windowEnd: session.close.toISOString(),
-            reason: result.reason,
-            message: result.error,
-            tuple: candle,
-          },
-        });
-        continue;
-      }
-      const validation = validateNormalizedCandle(result.row, tickSize);
-      if (!validation.ok && validation.reason === 'invalid_price') {
-        const entry = misaligned.get(tradingDate) ?? {
-          count: 0,
-          sample: candle,
-          closes: [],
-        };
-        entry.count += 1;
-        if (entry.closes.length < 50) entry.closes.push(Number(result.row.close));
-        misaligned.set(tradingDate, entry);
-      }
-      normalized.push(result.row);
     }
 
     for (const [tradingDate, entry] of misaligned) {
@@ -609,7 +764,7 @@ export class IngestionService {
           candleStart: duplicate.timestamp.toISOString(),
           kept: { ...duplicate.kept },
           dropped: { ...duplicate.dropped },
-          rawPayloadId: raw.id,
+          rawPayloadId: duplicate.dropped.rawPayloadId,
         },
       });
     }
@@ -631,7 +786,7 @@ export class IngestionService {
           candleStart: revision.candleStart.toISOString(),
           old: revision.old,
           incoming: revision.incoming,
-          rawPayloadId: raw.id,
+          rawPayloadId: revision.incoming.rawPayloadId ?? null,
         },
       });
     }
@@ -654,7 +809,7 @@ export class IngestionService {
     });
 
     return {
-      fetched: parsed.data.candles.length,
+      fetched,
       written: write.inserted + write.updated,
       updated: write.updated,
       skipped: write.skipped,

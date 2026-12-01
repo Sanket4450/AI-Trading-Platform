@@ -347,6 +347,37 @@ Provider 1-minute gaps (70 bars across six days) remain unchanged and are not fi
 - The NIFTY 50 index tick is `0.0500`, matching the observed price grid. Equity ticks come from the live Upstox master.
 - `tick_size_mismatch` is now one warning per instrument and tick value, not one per trading day. A backfill rechecks the instrument once and clears the previous warning.
 
+### Refresh plans from recomputed coverage (2026-12-01)
+
+An operator refresh (`POST /instruments/:id/fetch`, `missing_only`) could stop after showing the
+elapsed sessions as missing. Coverage is a projection that stops at the last recompute; a month with
+`10` stored complete days was judged complete because no row existed for the next `2` sessions. The
+fetch skipped that month, the final recompute wrote `missing` coverage and `DQ-003` issues for the
+two days, and a second refresh fetched them only because the first run had created the rows.
+
+- The worker now recomputes coverage from the last stored row through the plan's `to` before it
+  builds the skip decision and the gap baseline. Sessions that elapsed since the last recompute are
+  therefore visible before the provider is asked for anything.
+- `isMonthComplete` now counts scheduled sessions from `trading_calendar` and requires a complete
+  coverage row for each one. A month with a missing row or a short day is no longer complete.
+- The fetch preview uses the same rule, so a stale month is reported as a request instead of a skip.
+
+### Current-session candles use the intraday endpoint (2026-12-01)
+
+The Upstox historical V3 endpoint returns no candles for the running IST date. Any historical chunk
+that reaches today is now split before the request:
+
+- History through yesterday uses `/v3/historical-candle/:key/minutes/1/:to/:from`.
+- Today uses `/v3/historical-candle/intraday/:key/minutes/1`.
+
+Both requests are rate limited, retried, archived as separate raw payloads and attributed to the
+chunk, so a single-day repair for today calls only the intraday endpoint and no historical request
+is made for today. The calendar special-session audit uses the same rule when its probe date is
+today. Backfill, finalize and intraday sync therefore agree on how the current session is fetched.
+Before the run closes, a backfill that reaches today recomputes today's coverage and retries the
+session on its own if it is still short, so one refresh fills the current day instead of requiring a
+second refresh.
+
 ## R3 — strategy registry and opening-range breakout (2026-11-24)
 
 ### Delivered

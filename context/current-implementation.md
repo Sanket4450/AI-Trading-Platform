@@ -206,10 +206,14 @@ their bindings, and one `instrument_data_status` row per target. Version 2 point
 - `packages/adapters` owns the read-only Upstox V3 calls: instrument master, historical and
   intraday candles, holidays and timings. It classifies errors into request, auth, permission,
   reference, contract, throttle and transient classes. There is no order, modify or cancel method.
+  A historical chunk that reaches the current IST date is split, with today fetched from the
+  intraday endpoint because historical V3 returns nothing for the running session.
 - `packages/market-data` owns tuple normalization, IST/UTC conversion, session windows, strict
   coverage, gap runs, quality-rule definitions, dedupe keys and catalog status precedence.
 - One BullMQ job runs per instrument. The job iterates month chunks inside itself and records one
-  progress event per chunk. Refresh defaults to `missing_only`; `force` requires a reason.
+  progress event per chunk. Refresh defaults to `missing_only`; `force` requires a reason. A
+  `missing_only` refresh recomputes the uncovered coverage edge before planning, and a month is
+  skipped only when every scheduled session has a complete coverage row.
 - A Redis-backed limiter enforces the provider budget across every worker process (40/second,
   400/minute, 1,600/30 minutes by default), honors `Retry-After`, backs off with jitter and
   supports cooperative cancellation.

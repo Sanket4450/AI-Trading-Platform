@@ -80,7 +80,11 @@ The catalog never computes status on read.
 
 ## Refresh semantics
 
-- Default mode is `missing_only`: complete months are skipped.
+- Default mode is `missing_only`: a month is skipped only when every scheduled session in it has a
+  complete coverage row.
+- A refresh recomputes the uncovered coverage edge before planning, so sessions that elapsed since
+  the last recompute are not mistaken for a complete month. The worker also counts scheduled
+  sessions from the calendar, so a month with no coverage row is never treated as complete.
 - `force` requires a reason, refetches every month in range and records provider revisions.
 - Repair is month-granular because the provider returns a whole month per request.
 - A second request for an active instrument returns the existing job; the partial unique index

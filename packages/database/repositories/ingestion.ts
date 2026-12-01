@@ -763,21 +763,29 @@ export async function getCoverageMonths(instrumentIds: string[], from: string, t
     );
 }
 
+/**
+ * A month is complete only when every trading session in the range has a
+ * coverage row and that row is complete. Counting coverage rows alone would
+ * call a stale month complete when the newest sessions have no row yet.
+ */
 export async function isMonthComplete(instrumentId: string, from: string, to: string) {
-  const [row] = await db
-    .select({
-      total: sql<number>`count(*)::int`,
-      complete: sql<number>`count(*) filter (where ${instrumentDayCoverage.storedBars} = ${instrumentDayCoverage.expectedBars})::int`,
-    })
-    .from(instrumentDayCoverage)
-    .where(
-      and(
-        eq(instrumentDayCoverage.instrumentId, instrumentId),
-        gte(instrumentDayCoverage.tradingDate, from),
-        lte(instrumentDayCoverage.tradingDate, to),
-      ),
-    );
-  return Boolean(row && row.total > 0 && row.complete === row.total);
+  const rows = await db.execute<{ sessions: number; incomplete: number }>(sql`
+    select
+      count(*)::int as sessions,
+      count(*) filter (
+        where c.instrument_id is null or c.stored_bars < c.expected_bars
+      )::int as incomplete
+    from trading_calendar tc
+    join exchanges e on e.id = tc.exchange_id
+    left join instrument_day_coverage c
+      on c.instrument_id = ${instrumentId}::uuid
+     and c.trading_date = tc.trading_date
+    where e.code = 'NSE'
+      and tc.is_trading_day
+      and tc.trading_date between ${from} and ${to}
+  `);
+  const row = rows[0];
+  return Boolean(row && row.sessions > 0 && row.incomplete === 0);
 }
 
 export async function getInstrumentListing(instrumentId: string) {

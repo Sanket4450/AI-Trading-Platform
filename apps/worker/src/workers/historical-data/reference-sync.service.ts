@@ -430,14 +430,22 @@ export class ReferenceSyncService {
         const nse = timings.find((timing) => timing.exchange === 'NSE');
         if (!nse) continue;
         timingDates += 1;
-        const response = await client.fetchHistoricalCandles({
-          instrumentKey: externalKey,
-          from: row.trading_date,
-          to: row.trading_date,
-          unit: 'minutes',
-          interval: 1,
-          instrumentId: probe.instrumentId,
-        });
+        const response =
+          row.trading_date === istToday()
+            ? await client.fetchIntradayCandles({
+                instrumentKey: externalKey,
+                unit: 'minutes',
+                interval: 1,
+                instrumentId: probe.instrumentId,
+              })
+            : await client.fetchHistoricalCandles({
+                instrumentKey: externalKey,
+                from: row.trading_date,
+                to: row.trading_date,
+                unit: 'minutes',
+                interval: 1,
+                instrumentId: probe.instrumentId,
+              });
         const candles = response.data.candles;
         if (candles.length === 0) continue;
         findings.push({

@@ -19,14 +19,26 @@ interface RunState {
 }
 
 const adapters = vi.hoisted(() => {
-  const state = { reason: null as string | null, candles: [] as unknown[][] };
+  const state = {
+    reason: null as string | null,
+    candles: [] as unknown[][],
+    intradayCandles: [] as unknown[][],
+    historicalCalls: 0,
+    intradayCalls: 0,
+  };
   class UpstoxClient {
     configurationReason() {
       return state.reason;
     }
 
     async fetchHistoricalCandles() {
+      state.historicalCalls += 1;
       return { status: 'success', data: { candles: state.candles } };
+    }
+
+    async fetchIntradayCandles() {
+      state.intradayCalls += 1;
+      return { status: 'success', data: { candles: state.intradayCandles } };
     }
   }
   return {
@@ -178,6 +190,7 @@ const db = vi.hoisted(() => {
 vi.mock('@ai-trading/adapters', () => adapters.module);
 vi.mock('@ai-trading/database', () => db.module);
 
+import { addDays, istToday } from '@ai-trading/market-data';
 import { IngestionService } from './ingestion.service.js';
 import { QualityService } from './quality.service.js';
 
@@ -194,12 +207,13 @@ function harness() {
     get: (_key: string, fallback: unknown) => fallback,
   } as unknown as ConfigService;
   const quality = new QualityService(config);
-  quality.recomputeCoverage = mockFn(async () => ({
+  const recomputeCoverage = mockFn(async () => ({
     complete: 0,
     partial: 0,
     missing: 0,
     datesChecked: 0,
   }));
+  quality.recomputeCoverage = recomputeCoverage;
   const tracking = {
     enterStage: mockFn(() => undefined),
     completeStage: mockFn(() => undefined),
@@ -214,17 +228,21 @@ function harness() {
     {} as ExternalApiRecorder,
     {} as StaleJobSweeper,
   );
-  return { ingestion, tracking };
+  return { ingestion, quality, recomputeCoverage, tracking };
 }
 
 beforeEach(() => {
   adapters.state.reason = null;
   adapters.state.candles = [];
+  adapters.state.intradayCandles = [];
+  adapters.state.historicalCalls = 0;
+  adapters.state.intradayCalls = 0;
   db.state.run = { id: 'job-1', status: 'running', finishedAt: null };
   db.state.previousRun = null;
   db.state.mapping = { externalKey: 'NSE_EQ|INE002A01018' };
   db.state.releases = [];
   vi.clearAllMocks();
+  db.module.getCoverageInRange.mockResolvedValue([]);
 });
 
 describe('historical backfill fetch status', () => {
@@ -250,9 +268,7 @@ describe('historical backfill fetch status', () => {
       expectedBars: 375,
       storedBars: 330,
     };
-    db.module.getCoverageInRange
-      .mockResolvedValueOnce([shortDay])
-      .mockResolvedValueOnce([shortDay]);
+    db.module.getCoverageInRange.mockResolvedValue([shortDay]);
     const { ingestion } = harness();
 
     const result = await ingestion.runInstrumentBackfill(payload);
@@ -277,6 +293,70 @@ describe('historical backfill fetch status', () => {
         }),
       }),
     );
+  });
+
+  it('recomputes the uncovered edge before the month-complete decision', async () => {
+    db.module.getCoverageInRange.mockResolvedValue([
+      {
+        instrumentId: 'instrument-1',
+        tradingDate: '2026-01-10',
+        expectedBars: 375,
+        storedBars: 375,
+      },
+    ]);
+    const { ingestion, recomputeCoverage } = harness();
+
+    await ingestion.runInstrumentBackfill(payload);
+
+    expect(recomputeCoverage).toHaveBeenCalledWith(
+      'instrument-1',
+      '2026-01-10',
+      '2026-01-31',
+    );
+    expect(recomputeCoverage.mock.invocationCallOrder[0]).toBeLessThan(
+      db.module.isMonthComplete.mock.invocationCallOrder[0]!,
+    );
+  });
+
+  it('uses the intraday endpoint when the chunk reaches the running IST date', async () => {
+    const today = istToday();
+    const { ingestion } = harness();
+
+    await ingestion.runInstrumentBackfill({ ...payload, from: today, to: today });
+
+    expect(adapters.state.intradayCalls).toBe(1);
+    expect(adapters.state.historicalCalls).toBe(0);
+  });
+
+  it('splits a chunk that spans history and today', async () => {
+    const today = istToday();
+    const { ingestion } = harness();
+
+    await ingestion.runInstrumentBackfill({
+      ...payload,
+      from: addDays(today, -1),
+      to: today,
+    });
+
+    expect(adapters.state.intradayCalls).toBe(1);
+    expect(adapters.state.historicalCalls).toBe(1);
+  });
+
+  it('retries the running session when today is still short after the chunks', async () => {
+    const today = istToday();
+    db.module.getCoverageInRange.mockResolvedValue([
+      {
+        instrumentId: 'instrument-1',
+        tradingDate: today,
+        expectedBars: 375,
+        storedBars: 0,
+      },
+    ]);
+    const { ingestion } = harness();
+
+    await ingestion.runInstrumentBackfill({ ...payload, from: today, to: today });
+
+    expect(adapters.state.intradayCalls).toBe(2);
   });
 
   it('does not report a skipped run as fetched', async () => {
