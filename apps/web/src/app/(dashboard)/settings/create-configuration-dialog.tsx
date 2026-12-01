@@ -5,6 +5,7 @@ import { CONFIGURATION_TYPES, DEFAULT_RISK_PAYLOAD } from '@ai-trading/contracts
 import { label } from '@ai-trading/contracts';
 import { FormDialog } from '@/components/dashboard/form-dialog';
 import { FormField, FormSelect } from '@/components/dashboard/form-field';
+import { DateTimePicker } from '@/components/dashboard/date-picker';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -51,16 +52,20 @@ export function CreateConfigurationDialog({
           <Input id="schemaVersion" name="schemaVersion" defaultValue="1.0.0" required />
         </FormField>
         <FormField label="Effective from" htmlFor="effectiveFrom">
-          <Input
+          <DateTimePicker
             id="effectiveFrom"
             name="effectiveFrom"
-            type="datetime-local"
             defaultValue={nowLocal}
+            placeholder="Pick a start date and time"
             required
           />
         </FormField>
         <FormField label="Effective to" htmlFor="effectiveTo">
-          <Input id="effectiveTo" name="effectiveTo" type="datetime-local" />
+          <DateTimePicker
+            id="effectiveTo"
+            name="effectiveTo"
+            placeholder="Open ended"
+          />
         </FormField>
         <FormField label="Supersedes" htmlFor="supersedesId" hint="Optional configuration UUID.">
           <Input id="supersedesId" name="supersedesId" placeholder="Optional UUID" />

@@ -87,9 +87,6 @@ export default async function StrategyDetailPage({
                   version: version.version,
                   codeRef: version.codeRef,
                   runtimeStatus: version.runtimeStatus ?? 'unregistered',
-                  parameterHash:
-                    version.bindings.find((binding) => binding.role === 'parameters')?.payloadHash ??
-                    null,
                 }))}
               />
             ) : null}

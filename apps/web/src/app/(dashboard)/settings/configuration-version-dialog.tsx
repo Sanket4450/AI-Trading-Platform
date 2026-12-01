@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
   Dialog,
+  DialogBody,
   DialogClose,
   DialogContent,
   DialogDescription,
@@ -72,7 +73,7 @@ export function ConfigurationVersionDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="max-h-[70vh] space-y-4 overflow-y-auto pr-1">
+        <DialogBody className="space-y-4">
           <div className="flex flex-wrap gap-1.5">
             <Badge variant="outline">{label(version.configType)}</Badge>
             <Badge variant="outline">v{version.version}</Badge>
@@ -190,7 +191,7 @@ export function ConfigurationVersionDialog({
               </Table>
             )}
           </div>
-        </div>
+        </DialogBody>
 
         <DialogFooter>
           <DialogClose asChild>

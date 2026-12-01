@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
+  DialogBody,
   DialogClose,
   DialogContent,
   DialogDescription,
@@ -43,7 +44,7 @@ export function DetailDialog({
           <DialogTitle>{title}</DialogTitle>
           {description ? <DialogDescription>{description}</DialogDescription> : null}
         </DialogHeader>
-        <div className="max-h-[70vh] space-y-4 overflow-y-auto">{children}</div>
+        <DialogBody className="space-y-4">{children}</DialogBody>
         <DialogFooter>
           <DialogClose asChild>
             <Button type="button" variant="outline">

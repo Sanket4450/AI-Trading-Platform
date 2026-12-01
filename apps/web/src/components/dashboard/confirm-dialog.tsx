@@ -5,6 +5,7 @@ import { AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -60,8 +61,10 @@ export function ConfirmDialog({
           </DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
-        {details ? <div className="text-muted-foreground text-xs">{details}</div> : null}
-        <form action={action} onSubmit={() => setOpen(false)}>
+        {details ? (
+          <DialogBody className="text-muted-foreground text-xs">{details}</DialogBody>
+        ) : null}
+        <form action={action} onSubmit={() => setOpen(false)} className="shrink-0">
           {Object.entries(hiddenFields ?? {}).map(([name, value]) =>
             value === undefined ? null : (
               <input key={name} type="hidden" name={name} value={String(value)} />

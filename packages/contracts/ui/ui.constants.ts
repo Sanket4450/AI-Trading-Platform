@@ -78,6 +78,14 @@ export const TOAST_FLAGS = ['error', ...Object.keys(TOAST_SUCCESS_FLAGS)] as con
 
 export const SELECT_EMPTY_VALUE = '__empty__';
 
+/** Zero-padded hour and minute options for the shared date-time picker. */
+export const PICKER_HOUR_OPTIONS = Array.from({ length: 24 }, (_, hour) =>
+  String(hour).padStart(2, '0'),
+);
+export const PICKER_MINUTE_OPTIONS = Array.from({ length: 60 }, (_, minute) =>
+  String(minute).padStart(2, '0'),
+);
+
 export const MODE_EXPLANATIONS: Record<string, string> = {
   offline: 'Offline mode. No provider network calls, broker writes or order routes.',
   research: 'Research mode. Read-only ingestion and validation; no order routes exist.',

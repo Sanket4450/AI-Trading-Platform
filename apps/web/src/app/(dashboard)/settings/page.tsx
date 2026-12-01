@@ -12,6 +12,7 @@ import { readLimit, readOffset } from '@ai-trading/contracts';
 import { CONFIGURATION_TYPES } from '@ai-trading/contracts';
 import { formatDate, formatDateTime, formatNumber } from '@ai-trading/contracts';
 import { formatSettingKey, label } from '@ai-trading/contracts';
+import { toLocalDateTimeValue } from '@ai-trading/contracts';
 import { SectionCard } from '@/components/dashboard/section-card';
 import { EmptyState } from '@/components/dashboard/empty-state';
 import { KeyValueGrid } from '@/components/dashboard/key-value-grid';
@@ -77,9 +78,7 @@ export default async function SettingsPage({
     return `/settings?${query.toString()}`;
   }
 
-  const nowLocal = new Date(Date.now() - new Date().getTimezoneOffset() * 60_000)
-    .toISOString()
-    .slice(0, 16);
+  const nowLocal = toLocalDateTimeValue(new Date());
 
   const createForm = (
     <CreateConfigurationDialog

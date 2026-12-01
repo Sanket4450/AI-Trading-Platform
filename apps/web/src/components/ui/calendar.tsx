@@ -16,7 +16,7 @@ function Calendar({
   return (
     <DayPicker
       showOutsideDays={showOutsideDays}
-      className={cn('bg-background relative p-1', className)}
+      className={cn('bg-popover text-popover-foreground relative p-1', className)}
       classNames={{
         root: cn(defaults.root, 'w-fit'),
         months: cn(defaults.months, 'flex flex-col gap-3 sm:flex-row'),

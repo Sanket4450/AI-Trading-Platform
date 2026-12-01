@@ -6,6 +6,7 @@ import {
   useState,
   useTransition,
   type ChangeEvent,
+  type ComponentProps,
   type ReactNode,
 } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -26,6 +27,7 @@ import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { SelectField, type SelectOption } from '@/components/dashboard/form-select';
 import { cn } from '@/lib/utils';
+import { atNoonDate, formatShortDate, parseIsoDate, toIsoDate } from '@ai-trading/contracts';
 
 /**
  * One-row filter bar. Every control in a table header must render through this form so filtering
@@ -297,33 +299,8 @@ export function MultiSelectFilter({
   );
 }
 
-function atNoon(date: Date): Date {
-  const copy = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12);
-  return copy;
-}
-
-function parseIsoDate(value: string | undefined): Date | undefined {
-  if (!value) return undefined;
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (!match) return undefined;
-  return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12);
-}
-
-function toIsoDate(date: Date | undefined): string {
-  if (!date) return '';
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
-function formatShort(date: Date | undefined): string {
-  if (!date) return '';
-  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-}
-
 function daysAgo(days: number): Date {
-  const date = atNoon(new Date());
+  const date = atNoonDate(new Date());
   date.setDate(date.getDate() - (days - 1));
   return date;
 }
@@ -332,16 +309,17 @@ function DateFilterTrigger({
   label,
   active,
   className,
-}: {
+  ...props
+}: ComponentProps<typeof Button> & {
   label: string;
   active: boolean;
-  className?: string;
 }) {
   return (
     <Button
       type="button"
       variant="outline"
       size="sm"
+      {...props}
       className={cn(
         'h-8 justify-start gap-2 text-xs font-normal',
         active && 'border-primary/40 bg-primary/5',
@@ -394,9 +372,9 @@ export function DateRangeFilter({
 
   const label =
     range?.from && range?.to
-      ? `${formatShort(range.from)} – ${formatShort(range.to)}`
+      ? `${formatShortDate(range.from)} – ${formatShortDate(range.to)}`
       : range?.from
-        ? `From ${formatShort(range.from)}`
+        ? `From ${formatShortDate(range.from)}`
         : 'Date range';
 
   function submit(next: DateRange | undefined) {
@@ -434,7 +412,7 @@ export function DateRangeFilter({
                   variant="ghost"
                   size="sm"
                   className="h-7 px-2 text-[11px]"
-                  onClick={() => submit({ from: daysAgo(days), to: atNoon(new Date()) })}
+                  onClick={() => submit({ from: daysAgo(days), to: atNoonDate(new Date()) })}
                 >
                   Last {days}d
                 </Button>
@@ -506,7 +484,7 @@ export function DateFilter({
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <DateFilterTrigger
-            label={date ? formatShort(date) : placeholder}
+            label={date ? formatShortDate(date) : placeholder}
             active={Boolean(date)}
           />
         </PopoverTrigger>

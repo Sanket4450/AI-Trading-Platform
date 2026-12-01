@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -57,9 +58,9 @@ export function FormDialog({
         <form
           action={action}
           onSubmit={() => setOpen(false)}
-          className="max-h-[70vh] space-y-3 overflow-y-auto"
+          className="flex min-h-0 flex-1 flex-col gap-3"
         >
-          {children}
+          <DialogBody className="space-y-3">{children}</DialogBody>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>
               Cancel

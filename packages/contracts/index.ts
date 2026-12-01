@@ -69,6 +69,7 @@ export type {
   StrategyVersion,
 } from './strategies/strategies.types.js';
 export { DEFAULT_PARAMETER_SCHEMA } from './strategies/strategies.constants.js';
+export { sortEvaluationInstruments } from './strategies/strategies.utils.js';
 
 export type {
   ConfigurationDiff,
@@ -263,14 +264,22 @@ export {
   MISSING_VALUE,
 } from './format/format.constants.js';
 export {
+  atNoonDate,
   formatClock,
   formatDate,
   formatDateTime,
   formatDuration,
   formatFraction,
+  formatLocalDate,
+  formatLocalDateTime,
   formatMoney,
   formatNumber,
+  formatShortDate,
+  parseIsoDate,
+  parseLocalDateTimeValue,
   prettyJson,
+  toIsoDate,
+  toLocalDateTimeValue,
 } from './format/format.utils.js';
 
 export {
@@ -344,6 +353,8 @@ export {
   LIVE_REFRESH_MS,
   LOGIN_TIMEOUT_MS,
   MODE_EXPLANATIONS,
+  PICKER_HOUR_OPTIONS,
+  PICKER_MINUTE_OPTIONS,
   REFRESH_COALESCE_MS,
   SELECT_EMPTY_VALUE,
   STAGE_TONE_CLASSES,

@@ -82,7 +82,6 @@ export interface RunnableVersion {
   version: number;
   codeRef: string;
   runtimeStatus: string;
-  parameterHash: string | null;
 }
 
 export interface EvaluationRunSummary {

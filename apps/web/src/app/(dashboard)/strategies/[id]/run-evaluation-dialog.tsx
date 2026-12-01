@@ -5,10 +5,13 @@ import { Play } from 'lucide-react';
 import { apiRequest } from '@/lib/api-browser';
 import { apiErrorMessage } from '@ai-trading/contracts';
 import { formString } from '@ai-trading/contracts';
+import { sortEvaluationInstruments } from '@ai-trading/contracts';
+import { toIsoDate } from '@ai-trading/contracts';
 import { useFormMutation } from '@/lib/use-form-mutation';
 import { FormDialog } from '@/components/dashboard/form-dialog';
 import { FormField } from '@/components/dashboard/form-field';
 import { FormSelect } from '@/components/dashboard/form-select';
+import { DatePicker } from '@/components/dashboard/date-picker';
 import { MultiSelectField } from '@/components/dashboard/multi-select-field';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -20,14 +23,10 @@ import type {
   RunnableVersion,
 } from '@ai-trading/contracts';
 
-function isoDate(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
-
 function defaultRange(): { from: string; to: string } {
   const to = new Date();
   const from = new Date(to.getTime() - 60 * 24 * 60 * 60 * 1000);
-  return { from: isoDate(from), to: isoDate(to) };
+  return { from: toIsoDate(from), to: toIsoDate(to) };
 }
 
 function readinessHint(instrument: EvaluationInstrumentEligibility): string {
@@ -50,13 +49,9 @@ export function RunEvaluationDialog({
   const [open, setOpen] = useState(false);
   const [fromDate, setFromDate] = useState(range.from);
   const [toDate, setToDate] = useState(range.to);
-  const [selectedVersionId, setSelectedVersionId] = useState(versions[0]?.id ?? '');
   const [eligibility, setEligibility] = useState<EvaluationInstrumentList | null>(null);
   const [eligibilityError, setEligibilityError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-
-  const selectedVersion =
-    versions.find((version) => version.id === selectedVersionId) ?? versions[0] ?? null;
 
   useEffect(() => {
     if (!open) return;
@@ -91,7 +86,7 @@ export function RunEvaluationDialog({
 
   const instrumentOptions = useMemo(
     () =>
-      (eligibility?.instruments ?? []).map((instrument) => ({
+      sortEvaluationInstruments(eligibility?.instruments ?? []).map((instrument) => ({
         value: instrument.id,
         label: instrument.symbol,
         description: instrument.name,
@@ -179,37 +174,30 @@ export function RunEvaluationDialog({
           id="strategyVersionId"
           name="strategyVersionId"
           defaultValue={versions[0]?.id ?? ''}
-          onValueChange={setSelectedVersionId}
           options={versions.map((version) => ({
             value: version.id,
             label: `v${version.version} · ${version.codeRef} · ${version.runtimeStatus}`,
           }))}
         />
       </FormField>
-      <div className="border-border/70 bg-background/40 rounded-lg border px-3 py-2 text-xs">
-        <span className="text-muted-foreground">Effective parameter config</span>
-        <p className="mt-1 break-all font-mono">
-          {selectedVersion?.parameterHash ?? 'Resolved by the API at run creation'}
-        </p>
-      </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <FormField label="From date" htmlFor="fromDate">
-          <Input
+          <DatePicker
             id="fromDate"
             name="fromDate"
-            type="date"
             value={fromDate}
-            onChange={(event) => setFromDate(event.target.value)}
+            onValueChange={setFromDate}
+            placeholder="Pick a start date"
             required
           />
         </FormField>
         <FormField label="To date" htmlFor="toDate">
-          <Input
+          <DatePicker
             id="toDate"
             name="toDate"
-            type="date"
             value={toDate}
-            onChange={(event) => setToDate(event.target.value)}
+            onValueChange={setToDate}
+            placeholder="Pick an end date"
             required
           />
         </FormField>

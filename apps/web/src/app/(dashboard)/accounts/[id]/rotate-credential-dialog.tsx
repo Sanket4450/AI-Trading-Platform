@@ -8,6 +8,7 @@ import { useFormMutation } from '@/lib/use-form-mutation';
 import { CREDENTIAL_TYPES, label } from '@ai-trading/contracts';
 import { FormDialog } from '@/components/dashboard/form-dialog';
 import { FormField, FormSelect } from '@/components/dashboard/form-field';
+import { DateTimePicker } from '@/components/dashboard/date-picker';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
@@ -70,7 +71,11 @@ export function RotateCredentialDialog({
         />
       </FormField>
       <FormField label="Expires at" htmlFor="expiresAt">
-        <Input id="expiresAt" name="expiresAt" type="datetime-local" />
+        <DateTimePicker
+          id="expiresAt"
+          name="expiresAt"
+          placeholder="Never expires"
+        />
       </FormField>
       <FormField label="Secret value" htmlFor="value">
         <Input id="value" name="value" type="password" placeholder="Write-only" required />
