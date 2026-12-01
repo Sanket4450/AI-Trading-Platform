@@ -1,8 +1,8 @@
 import { redirect } from 'next/navigation';
 import { AppShell } from '@/components/shell/app-shell';
 import { apiFetch, getSession } from '@/lib/api';
-import { UnauthorizedError } from '@/lib/api-error';
-import type { SystemStatus } from '@/lib/types';
+import { UnauthorizedError } from '@ai-trading/contracts';
+import type { SystemStatus } from '@ai-trading/contracts';
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   try {

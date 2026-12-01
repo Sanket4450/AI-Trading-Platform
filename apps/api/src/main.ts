@@ -8,7 +8,7 @@ import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { assertResearchMode } from '@ai-trading/configuration';
 import { IoAdapter } from '@nestjs/platform-socket.io';
-import { SESSION_COOKIE } from './common/auth/auth.constants.js';
+import { SESSION_COOKIE } from '@ai-trading/contracts';
 import { AppModule } from './app.module.js';
 
 async function bootstrap() {

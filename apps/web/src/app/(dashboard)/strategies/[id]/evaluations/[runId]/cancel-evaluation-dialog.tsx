@@ -1,11 +1,11 @@
 'use client';
 
 import { apiRequest } from '@/lib/api-browser';
-import { apiErrorMessage } from '@/lib/api-error';
+import { apiErrorMessage } from '@ai-trading/contracts';
 import { useFormMutation } from '@/lib/use-form-mutation';
 import { ConfirmDialog } from '@/components/dashboard/confirm-dialog';
 import { TableActionButton } from '@/components/dashboard/table-actions';
-import type { EvaluationRunDetail } from '@/lib/types';
+import type { EvaluationRunDetail } from '@ai-trading/contracts';
 
 export function CancelEvaluationDialog({
   strategyId,

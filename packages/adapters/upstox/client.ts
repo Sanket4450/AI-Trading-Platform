@@ -1,208 +1,24 @@
+import type {
+  UpstoxInstrument,
+  UpstoxCandleResponse,
+  UpstoxHoliday,
+  UpstoxMarketTiming,
+  UpstoxClientOptions,
+  CandleRequest,
+} from '@ai-trading/contracts/adapters';
+
+export type * from '@ai-trading/contracts/adapters';
+
 import { gunzipSync } from 'node:zlib';
 import {
   EXTERNAL_API_ERROR_BODY_LIMIT,
   buildApiScope,
   classifyApiOutcome,
   type ExternalApiScope,
-} from '@ai-trading/domain';
-import type { ExternalApiCallContext, ExternalApiCallSink } from '../external-api.js';
+} from '@ai-trading/contracts/domain';
+import type { ExternalApiCallContext, ExternalApiCallSink } from '@ai-trading/contracts/adapters';
+import { UpstoxApiError, parseUpstoxErrorEnvelope } from '@ai-trading/contracts/adapters';
 
-export interface UpstoxInstrument {
-  instrument_key: string;
-  exchange_token?: string;
-  trading_symbol?: string;
-  name?: string;
-  short_name?: string;
-  isin?: string;
-  exchange?: string;
-  segment?: string;
-  instrument_type?: string;
-  lot_size?: number;
-  tick_size?: number;
-  freeze_quantity?: number;
-  qty_multiplier?: number;
-  security_type?: string;
-  cas_eligible?: boolean;
-}
-
-export type UpstoxCandle = [
-  timestamp: string,
-  open: number,
-  high: number,
-  low: number,
-  close: number,
-  volume: number,
-  openInterest?: number,
-];
-
-export interface UpstoxCandleResponse {
-  status: string;
-  data: { candles: UpstoxCandle[] };
-}
-
-export interface UpstoxHoliday {
-  date: string;
-  description: string;
-  holiday_type: string;
-  closed_exchanges: string[];
-  open_exchanges: {
-    exchange: string;
-    start_time: number;
-    end_time: number;
-  }[];
-}
-
-export interface UpstoxMarketTiming {
-  exchange: string;
-  start_time: number;
-  end_time: number;
-}
-
-export interface UpstoxErrorDetail {
-  error_code?: string;
-  message?: string;
-  property_path?: string;
-  invalid_value?: string;
-}
-
-export interface UpstoxErrorEnvelope {
-  status: 'error';
-  errors: UpstoxErrorDetail[];
-}
-
-export interface UpstoxClientOptions {
-  baseUrl?: string;
-  instrumentsUrl?: string;
-  apiKey?: string;
-  accessToken?: string;
-  networkEnabled?: boolean;
-  timeoutMs?: number;
-  /** Receives one record per attempt; the recorder owns batching and persistence. */
-  sink?: ExternalApiCallSink;
-  context?: ExternalApiCallContext;
-}
-
-export class UpstoxApiError extends Error {
-  constructor(
-    message: string,
-    readonly status: number,
-    readonly body: string,
-    readonly errorCode: string | null = null,
-    readonly retryAfterSeconds: number | null = null,
-  ) {
-    super(message);
-    this.name = 'UpstoxApiError';
-  }
-}
-
-export type UpstoxErrorClass =
-  | 'success'
-  | 'contract'
-  | 'request'
-  | 'auth'
-  | 'permission'
-  | 'reference'
-  | 'throttle'
-  | 'transient';
-
-export interface UpstoxErrorClassification {
-  kind: UpstoxErrorClass;
-  retryable: boolean;
-  errorCode: string | null;
-  retryAfterSeconds: number | null;
-  message: string;
-}
-
-export function parseUpstoxErrorEnvelope(body: string): UpstoxErrorEnvelope | null {
-  try {
-    const parsed: unknown = JSON.parse(body);
-    if (
-      parsed &&
-      typeof parsed === 'object' &&
-      (parsed as { status?: unknown }).status === 'error' &&
-      Array.isArray((parsed as { errors?: unknown }).errors)
-    ) {
-      return parsed as UpstoxErrorEnvelope;
-    }
-  } catch {
-    // A non-JSON error body is classified by HTTP status only.
-  }
-  return null;
-}
-
-export function classifyUpstoxError(error: unknown): UpstoxErrorClassification {
-  if (error instanceof UpstoxApiError) {
-    const envelope = parseUpstoxErrorEnvelope(error.body);
-    const errorCode = error.errorCode ?? envelope?.errors[0]?.error_code ?? null;
-    const message = envelope?.errors[0]?.message ?? error.message;
-    if (error.status === 400) {
-      return { kind: 'request', retryable: false, errorCode, retryAfterSeconds: null, message };
-    }
-    if (error.status === 401) {
-      return { kind: 'auth', retryable: false, errorCode, retryAfterSeconds: null, message };
-    }
-    if (error.status === 403) {
-      return { kind: 'permission', retryable: false, errorCode, retryAfterSeconds: null, message };
-    }
-    if (error.status === 404) {
-      return { kind: 'reference', retryable: false, errorCode, retryAfterSeconds: null, message };
-    }
-    if (error.status === 429) {
-      return {
-        kind: 'throttle',
-        retryable: true,
-        errorCode,
-        retryAfterSeconds: error.retryAfterSeconds,
-        message,
-      };
-    }
-    if (error.status >= 500) {
-      return { kind: 'transient', retryable: true, errorCode, retryAfterSeconds: null, message };
-    }
-    return { kind: 'contract', retryable: false, errorCode, retryAfterSeconds: null, message };
-  }
-
-  if (error instanceof Error) {
-    const transient =
-      error.name === 'TimeoutError' ||
-      error.name === 'AbortError' ||
-      /fetch failed|socket|network|ECONN|ENOTFOUND|EAI_AGAIN/i.test(error.message);
-    return {
-      kind: transient ? 'transient' : 'contract',
-      retryable: transient,
-      errorCode: null,
-      retryAfterSeconds: null,
-      message: error.message,
-    };
-  }
-
-  return {
-    kind: 'contract',
-    retryable: false,
-    errorCode: null,
-    retryAfterSeconds: null,
-    message: 'Unknown Upstox failure',
-  };
-}
-
-export interface CandleRequest {
-  instrumentKey: string;
-  from: string;
-  to: string;
-  unit?: 'minutes' | 'hours' | 'days' | 'weeks' | 'months';
-  interval?: number;
-  timeoutMs?: number;
-  /** Resolved instrument, recorded with the call when the caller knows it. */
-  instrumentId?: string | null;
-}
-
-/**
- * Read-only Upstox client for R1/R2.
- *
- * There is deliberately no order, modify or cancel method. The API has no
- * order route and the worker has no execution processor, so even a
- * misconfiguration cannot reach a broker write endpoint.
- */
 export class UpstoxClient {
   private readonly baseUrl: string;
   private readonly instrumentsUrl: string;

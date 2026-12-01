@@ -1,25 +1,11 @@
-import type { JobEvent } from '@/lib/types';
-import { formatClock, formatDateTime } from '@/lib/format';
-import { label } from '@/lib/labels';
+import type { JobEvent } from '@ai-trading/contracts';
+import { formatClock, formatDateTime } from '@ai-trading/contracts';
+import { label } from '@ai-trading/contracts';
 import { Badge } from '@/components/ui/badge';
 import { EmptyState } from '@/components/dashboard/empty-state';
 import { JsonBlock } from '@/components/dashboard/json-block';
 import { cn } from '@/lib/utils';
-import { eventFigures } from '../progress';
-
-const typeDot: Record<string, string> = {
-  failed: 'bg-destructive',
-  warning: 'bg-warning',
-  completed: 'bg-success',
-  skipped: 'bg-muted-foreground',
-  entered: 'bg-info',
-  progress: 'bg-info',
-};
-
-const typeText: Record<string, string> = {
-  failed: 'text-destructive',
-  warning: 'text-warning-strong',
-};
+import { EVENT_TYPE_DOT_CLASSES, EVENT_TYPE_TEXT_CLASSES, eventFigures } from '@ai-trading/contracts';
 
 /** Builds the operator-facing line from objective facts; the database stores no prose. */
 function eventTitle(event: JobEvent): string {
@@ -69,7 +55,7 @@ export function EventTimeline({ events }: { events: JobEvent[] }) {
           <span
             className={cn(
               'ring-card absolute -left-[5px] top-4 size-2.5 rounded-full ring-4',
-              typeDot[event.type] ?? 'bg-muted-foreground',
+              EVENT_TYPE_DOT_CLASSES[event.type] ?? 'bg-muted-foreground',
             )}
           />
           <div className="min-w-0 flex-1">
@@ -87,7 +73,7 @@ export function EventTimeline({ events }: { events: JobEvent[] }) {
                 {label(event.type)}
               </Badge>
             </div>
-            <p className={cn('mt-0.5 text-sm', typeText[event.type] ?? '')}>
+            <p className={cn('mt-0.5 text-sm', EVENT_TYPE_TEXT_CLASSES[event.type] ?? '')}>
               {eventTitle(event)}
             </p>
             {event.type !== 'entered' && Object.keys(event.data).length > 0 ? (

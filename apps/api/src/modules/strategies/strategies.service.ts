@@ -48,7 +48,12 @@ import { istClock } from '@ai-trading/trading-engine';
 import { resolveStrategyRuntime, validateStrategyParameters } from '@ai-trading/strategies';
 import { offsetPage } from '../../common/pagination/page.js';
 import type { SearchOffsetQueryDto } from '../../common/pagination/search-offset-query.dto.js';
-import type { RequestMeta } from '../../common/http/request-meta.js';
+import {
+  ISO_DATE_PATTERN,
+  MAX_EVALUATION_DAYS,
+  TERMINAL_EVALUATION_STATUSES,
+  type RequestMeta,
+} from '@ai-trading/contracts';
 import type { CreateStrategyVersionDto } from './dto/create-strategy-version.dto.js';
 import type { CreateEvaluationRunDto } from './dto/create-evaluation-run.dto.js';
 import type {
@@ -59,10 +64,6 @@ import type {
   RunSignalQueryDto,
   SignalQueryDto,
 } from './dto/evaluation-query.dto.js';import type { StrategyRuntimeDto } from './dto/strategy-response.dto.js';
-
-const TERMINAL_RUN_STATUSES = new Set(['completed', 'failed', 'cancelled']);
-const MAX_EVALUATION_DAYS = 750;
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function iso(value: Date | null | undefined): string | null {
   return value ? value.toISOString() : null;
@@ -611,7 +612,7 @@ export class StrategiesService {
   }
 
   private async validateRunDates(fromDate: string, toDate: string) {
-    if (!ISO_DATE.test(fromDate) || !ISO_DATE.test(toDate)) {
+    if (!ISO_DATE_PATTERN.test(fromDate) || !ISO_DATE_PATTERN.test(toDate)) {
       throw new BadRequestException('fromDate and toDate must be YYYY-MM-DD');
     }
     if (fromDate > toDate) {
@@ -802,7 +803,7 @@ export class StrategiesService {
     if (!run || run.strategyId !== strategyId) {
       throw new NotFoundException('Evaluation run not found');
     }
-    if (TERMINAL_RUN_STATUSES.has(run.status)) {
+    if (TERMINAL_EVALUATION_STATUSES.has(run.status)) {
       return this.evaluationRunDetail(strategyId, runId);
     }
 

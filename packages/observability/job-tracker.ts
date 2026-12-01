@@ -6,23 +6,9 @@ import {
   type JobStageOutcome,
   type JobStore,
   type JobTrackerOptions,
-} from './types.js';
-
-interface RunState {
-  jobRunId: string;
-  stages: string[];
-  startedAt: number;
-  currentStage: string | null;
-  entered: Set<string>;
-  closed: Set<string>;
-  stageStartedAt: Map<string, number>;
-  buffer: JobEventInput[];
-  timer: ReturnType<typeof setTimeout> | null;
-  flushing: boolean;
-  pendingFlush: boolean;
-}
-
-const secretKeyPattern = /token|secret|password|authorization|api[-_]?key/i;
+} from '@ai-trading/contracts/observability';
+import type { RunState } from '@ai-trading/contracts/observability';
+import { SECRET_KEY_PATTERN } from '@ai-trading/contracts/observability';
 
 function redact(value: unknown, depth = 0): unknown {
   if (depth > 6) return '[depth-limit]';
@@ -32,7 +18,7 @@ function redact(value: unknown, depth = 0): unknown {
     return Object.fromEntries(
       Object.entries(value as Record<string, unknown>).map(([key, item]) => [
         key,
-        secretKeyPattern.test(key) ? '[redacted]' : redact(item, depth + 1),
+        SECRET_KEY_PATTERN.test(key) ? '[redacted]' : redact(item, depth + 1),
       ]),
     );
   }

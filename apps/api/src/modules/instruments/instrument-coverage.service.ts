@@ -25,7 +25,7 @@ import {
   readDirectionalCursor,
 } from '../../common/pagination/cursor.js';
 import type { OffsetQueryDto } from '../../common/pagination/pagination.dto.js';
-import type { RequestMeta } from '../../common/http/request-meta.js';
+import type { RequestMeta } from '@ai-trading/contracts';
 import type {
   InstrumentCoverageQueryDto,
   InstrumentIssueQueryDto,

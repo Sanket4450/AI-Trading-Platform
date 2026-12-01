@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-
-const SESSION_COOKIE = 'ai_trading_session';
+import { SESSION_COOKIE } from '@ai-trading/contracts';
 
 export function proxy(request: NextRequest) {
   const token = request.cookies.get(SESSION_COOKIE)?.value;

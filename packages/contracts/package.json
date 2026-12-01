@@ -1,0 +1,86 @@
+{
+  "name": "@ai-trading/contracts",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./domain": {
+      "types": "./dist/domain/index.d.ts",
+      "import": "./dist/domain/index.js",
+      "require": "./dist/domain/index.cjs"
+    },
+    "./market-data": {
+      "types": "./dist/market-data/index.d.ts",
+      "import": "./dist/market-data/index.js",
+      "require": "./dist/market-data/index.cjs"
+    },
+    "./trading-engine": {
+      "types": "./dist/trading-engine/index.d.ts",
+      "import": "./dist/trading-engine/index.js",
+      "require": "./dist/trading-engine/index.cjs"
+    },
+    "./observability": {
+      "types": "./dist/observability/index.d.ts",
+      "import": "./dist/observability/index.js",
+      "require": "./dist/observability/index.cjs"
+    },
+    "./adapters": {
+      "types": "./dist/adapters/index.d.ts",
+      "import": "./dist/adapters/index.js",
+      "require": "./dist/adapters/index.cjs"
+    },
+    "./strategies": {
+      "types": "./dist/strategies/index.d.ts",
+      "import": "./dist/strategies/index.js",
+      "require": "./dist/strategies/index.cjs"
+    },
+    "./configuration": {
+      "types": "./dist/configuration/index.d.ts",
+      "import": "./dist/configuration/index.js",
+      "require": "./dist/configuration/index.cjs"
+    },
+    "./api": {
+      "types": "./dist/api/index.d.ts",
+      "import": "./dist/api/index.js",
+      "require": "./dist/api/index.cjs"
+    },
+    "./worker": {
+      "types": "./dist/worker/index.d.ts",
+      "import": "./dist/worker/index.js",
+      "require": "./dist/worker/index.cjs"
+    },
+    "./domain/hashing": {
+      "types": "./dist/domain/hashing.utils.d.ts",
+      "import": "./dist/domain/hashing.utils.js",
+      "require": "./dist/domain/hashing.utils.cjs"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup index.ts domain/index.ts domain/hashing.utils.ts market-data/index.ts trading-engine/index.ts observability/index.ts adapters/index.ts strategies/index.ts configuration/index.ts api/index.ts worker/index.ts --format esm,cjs --clean --sourcemap && tsc -p tsconfig.dts.json",
+    "dev": "tsc -w -p tsconfig.dts.json & tsup index.ts domain/index.ts domain/hashing.utils.ts market-data/index.ts trading-engine/index.ts observability/index.ts adapters/index.ts strategies/index.ts configuration/index.ts api/index.ts worker/index.ts --format esm,cjs --watch --sourcemap",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint --type-aware .",
+    "test": "vitest run --passWithNoTests"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "tsup": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "dependencies": {
+    "ajv": "^8.20.0",
+    "zod": "^4.6.7"
+  }
+}

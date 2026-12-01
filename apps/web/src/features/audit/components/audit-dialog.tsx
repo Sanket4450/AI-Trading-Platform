@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { apiRequest } from '@/lib/api-browser';
-import type { AuditDetail, AuditRow } from '@/lib/types';
-import { formatDateTime } from '@/lib/format';
-import { formatAction, label } from '@/lib/labels';
+import type { AuditDetail, AuditRow } from '@ai-trading/contracts';
+import { formatDateTime } from '@ai-trading/contracts';
+import { formatAction, label } from '@ai-trading/contracts';
 import { DetailDialog } from '@/components/dashboard/detail-dialog';
 import { JsonBlock } from '@/components/dashboard/json-block';
 import { KeyValueGrid } from '@/components/dashboard/key-value-grid';

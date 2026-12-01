@@ -1,9 +1,12 @@
 import { cookies } from 'next/headers';
-import { ApiError, UnauthorizedError } from './api-error';
-
-const API_BASE = process.env.API_URL ?? 'http://localhost:8000/api/v1';
-const SESSION_COOKIE = 'ai_trading_session';
-const HEALTH_TIMEOUT_MS = 5_000;
+import { env } from '@ai-trading/configuration';
+import {
+  HEALTH_TIMEOUT_MS,
+  SESSION_COOKIE,
+  type HealthResponse,
+  type SessionUser,
+} from '@ai-trading/contracts';
+import { ApiError, UnauthorizedError } from '@ai-trading/contracts';
 
 /**
  * Server-side API client for React Server Components. Mutations run in the browser through
@@ -21,7 +24,7 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
     headers.set('authorization', `Bearer ${token}`);
   }
 
-  const response = await fetch(`${API_BASE}${path}`, {
+  const response = await fetch(`${env.API_URL}${path}`, {
     ...init,
     headers,
     cache: 'no-store',
@@ -44,13 +47,13 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
 }
 
 export async function getSession() {
-  return apiFetch<{ user: import('./types.js').SessionUser }>('/auth/session');
+  return apiFetch<{ user: SessionUser }>('/auth/session');
 }
 
 /** Reads the public health endpoint so pre-auth pages can show the active trading mode. */
-export async function getPublicHealth(): Promise<import('./types.js').HealthResponse | null> {
+export async function getPublicHealth(): Promise<HealthResponse | null> {
   try {
-    const response = await fetch(`${API_BASE}/health`, {
+    const response = await fetch(`${env.API_URL}/health`, {
       headers: { accept: 'application/json' },
       cache: 'no-store',
       signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS),
@@ -58,7 +61,7 @@ export async function getPublicHealth(): Promise<import('./types.js').HealthResp
     if (!response.ok) {
       return null;
     }
-    return (await response.json()) as import('./types.js').HealthResponse;
+    return (await response.json()) as HealthResponse;
   } catch {
     return null;
   }

@@ -1,7 +1,7 @@
 'use client';
 
-import type { ExternalApiCall } from '@/lib/types';
-import { formatDateTime, formatDuration } from '@/lib/format';
+import type { ExternalApiCall } from '@ai-trading/contracts';
+import { formatDateTime, formatDuration } from '@ai-trading/contracts';
 import { DetailDialog } from '@/components/dashboard/detail-dialog';
 import { JsonBlock } from '@/components/dashboard/json-block';
 import { TableActionButton } from '@/components/dashboard/table-actions';
@@ -15,7 +15,7 @@ import {
   apiOutcomeMeta,
   apiParamLabel,
   apiServiceLabel,
-} from '../api-call-labels';
+} from '@ai-trading/contracts';
 
 function scopeValue(value: unknown): string {
   if (value === null || value === undefined || value === '') return '—';

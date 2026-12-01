@@ -7,17 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
 
-export type MultiSelectOption = {
-  value: string;
-  /** Primary line, such as a trading symbol. */
-  label: string;
-  /** Secondary line, shown muted under the label. */
-  description?: string;
-  /** Short trailing status such as "Complete" or "12 unresolved". */
-  hint?: string;
-  /** Disabled options stay visible so the operator can see why they cannot be chosen. */
-  disabled?: boolean;
-};
+import type { MultiSelectOption } from '@ai-trading/contracts';
 
 /**
  * Searchable multi-select. Selections are mirrored into repeated hidden inputs so the surrounding

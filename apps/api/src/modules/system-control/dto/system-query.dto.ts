@@ -10,15 +10,7 @@ import {
   Max,
   Min,
 } from 'class-validator';
-
-export const JOB_STATUSES = [
-  'queued',
-  'running',
-  'succeeded',
-  'failed',
-  'partially_failed',
-  'cancelled',
-] as const;
+import { JOB_STATUSES } from '@ai-trading/domain';
 
 export class JobsQueryDto {
   @ApiPropertyOptional({ enum: [...JOB_STATUSES] })

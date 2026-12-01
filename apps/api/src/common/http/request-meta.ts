@@ -1,11 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Request } from 'express';
-
-export interface RequestMeta {
-  requestId: string;
-  ipAddress: string;
-  userAgent: string;
-}
+import type { RequestMeta } from '@ai-trading/contracts';
 
 export function requestMeta(request: Request): RequestMeta {
   const forwarded = request.headers['x-forwarded-for'];

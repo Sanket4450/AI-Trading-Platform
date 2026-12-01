@@ -4,14 +4,12 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { CircleAlert, Eye, EyeOff, LoaderCircle } from 'lucide-react';
 import { authLogin } from '@/lib/api-browser';
-import { ApiError, apiMessage } from '@/lib/api-error';
+import { apiMessage, EMAIL_PATTERN, type LoginFieldErrors } from '@ai-trading/contracts';
+import { ApiError } from '@ai-trading/contracts';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-type FieldErrors = { email?: string; password?: string };
 
 function safeNextPath(next?: string) {
   if (!next || !next.startsWith('/') || next.startsWith('//')) return '/';
@@ -23,12 +21,12 @@ export function LoginForm({ next, initialError }: { next?: string; initialError?
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [fieldErrors, setFieldErrors] = useState<LoginFieldErrors>({});
   const [error, setError] = useState<string | null>(initialError ?? null);
   const [pending, setPending] = useState(false);
 
   function validate(): boolean {
-    const nextErrors: FieldErrors = {};
+    const nextErrors: LoginFieldErrors = {};
     const trimmedEmail = email.trim();
     if (!trimmedEmail) nextErrors.email = 'Enter your email address.';
     else if (!EMAIL_PATTERN.test(trimmedEmail)) nextErrors.email = 'Enter a valid email address.';

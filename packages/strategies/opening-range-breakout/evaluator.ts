@@ -10,8 +10,8 @@ import type {
   StrategyResultDiagnostics,
   StrategySignal,
   StrategySignalEvidence,
-} from '@ai-trading/domain';
-import { ORB_STRATEGY_CODE, resolveOrbParameters } from '@ai-trading/domain';
+} from '@ai-trading/contracts/domain';
+import { ORB_STRATEGY_CODE, resolveOrbParameters } from '@ai-trading/contracts/domain';
 import {
   ceilToTick,
   cumulativeVwap,
@@ -28,46 +28,9 @@ import {
   type FiveMinuteBar,
   type StrategySessionContext,
   type StrategySessionWindow,
-} from '@ai-trading/trading-engine';
-
-const FIVE_MINUTES_MS = 5 * 60_000;
-const ONE_MINUTE_MS = 60_000;
-const ORB_MAX_OPEN_POSITIONS = 1;
-const MAX_DIAGNOSTIC_CANDIDATES = 10;
-
-interface Candidate {
-  readonly bar: FiveMinuteBar;
-  readonly vwap: number;
-  readonly market: { close: number; emaFast: number; emaSlow: number };
-  readonly volume: { slot: string; median: number; ratio: number };
-}
-
-interface InstrumentAnalysis {
-  readonly instrument: StrategyInstrument;
-  readonly bars: readonly Bar[];
-  readonly fiveMinute: readonly FiveMinuteBar[];
-  readonly byStart: ReadonlyMap<number, FiveMinuteBar>;
-  readonly openingRange: { high: number; low: number } | null;
-  readonly candidates: readonly Candidate[];
-  readonly candidateByStart: ReadonlyMap<number, Candidate>;
-  readonly skippedReason: EvaluationReasonCode | null;
-  readonly noSignalReason: EvaluationReasonCode | null;
-  readonly diagnosticsCandidates: StrategyResultDiagnostics['candidates'];
-  readonly note?: string;
-}
-
-interface OpenPosition {
-  readonly instrument: StrategyInstrument;
-  readonly entrySignal: StrategySignal;
-  readonly decisionBar: FiveMinuteBar;
-  readonly nextExitAt: Date;
-}
-
-interface ExitResult {
-  readonly signal: StrategySignal;
-  readonly bar: Bar;
-  readonly price: number;
-}
+} from '@ai-trading/contracts/trading-engine';
+import { FIVE_MINUTES_MS, MAX_DIAGNOSTIC_CANDIDATES, ONE_MINUTE_MS, ORB_MAX_OPEN_POSITIONS } from '@ai-trading/contracts/strategies';
+import type { Candidate, ExitResult, InstrumentAnalysis, OpenPosition } from '@ai-trading/contracts/strategies';
 
 function reasonDiagnostics(
   context: StrategySessionContext,

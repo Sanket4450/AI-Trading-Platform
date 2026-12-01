@@ -1,8 +1,8 @@
 import { apiFetch } from '@/lib/api';
-import type { AuditRow, AuditSummary, Paginated } from '@/lib/types';
-import { formatDateTime, formatNumber } from '@/lib/format';
-import { formatAction, label } from '@/lib/labels';
-import { readLimit } from '@/lib/pagination';
+import type { AuditRow, AuditSummary, Paginated } from '@ai-trading/contracts';
+import { formatDateTime, formatNumber } from '@ai-trading/contracts';
+import { formatAction, label } from '@ai-trading/contracts';
+import { readLimit } from '@ai-trading/contracts';
 import { TableCard } from '@/components/dashboard/table-card';
 import { TableSummary } from '@/components/dashboard/table-summary';
 import { EmptyState } from '@/components/dashboard/empty-state';

@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Play } from 'lucide-react';
 import { apiRequest } from '@/lib/api-browser';
-import { apiErrorMessage } from '@/lib/api-error';
-import { formString } from '@/lib/form';
+import { apiErrorMessage } from '@ai-trading/contracts';
+import { formString } from '@ai-trading/contracts';
 import { useFormMutation } from '@/lib/use-form-mutation';
 import { FormDialog } from '@/components/dashboard/form-dialog';
 import { FormField } from '@/components/dashboard/form-field';
@@ -17,15 +17,8 @@ import type {
   EvaluationInstrumentEligibility,
   EvaluationInstrumentList,
   EvaluationRun,
-} from '@/lib/types';
-
-export interface RunnableVersion {
-  id: string;
-  version: number;
-  codeRef: string;
-  runtimeStatus: string;
-  parameterHash: string | null;
-}
+  RunnableVersion,
+} from '@ai-trading/contracts';
 
 function isoDate(date: Date): string {
   return date.toISOString().slice(0, 10);

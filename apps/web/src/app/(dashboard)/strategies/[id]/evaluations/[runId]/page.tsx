@@ -8,11 +8,11 @@ import type {
   EvaluationRunDetail,
   Paginated,
   ResearchSignal,
-} from '@/lib/types';
-import { formatClock, formatDate, formatDateTime, formatMoney, formatNumber } from '@/lib/format';
-import { label } from '@/lib/labels';
-import { readLimit, readOffset } from '@/lib/pagination';
-import { backLinkFor, detailHref } from '@/lib/navigation';
+} from '@ai-trading/contracts';
+import { formatClock, formatDate, formatDateTime, formatMoney, formatNumber } from '@ai-trading/contracts';
+import { label } from '@ai-trading/contracts';
+import { readLimit, readOffset } from '@ai-trading/contracts';
+import { backLinkFor, detailHref } from '@ai-trading/contracts';
 import { PageMeta } from '@/components/shell/page-meta';
 import { DetailHeader } from '@/components/dashboard/detail-header';
 import { StatCard, StatGrid } from '@/components/dashboard/stat-card';

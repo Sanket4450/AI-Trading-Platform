@@ -1,12 +1,12 @@
 'use client';
 
+import { REFRESH_COALESCE_MS } from '@ai-trading/contracts';
+
 import { useCallback, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { connectJobs } from '@/lib/realtime';
 
 /** Coalesces a burst of run broadcasts into one server render. */
-const REFRESH_COALESCE_MS = 500;
-
 /**
  * Re-runs the current server render when a job run changes state. Passing `instrumentId` limits
  * the subscription to one instrument; without it the catalog refreshes for every run because a

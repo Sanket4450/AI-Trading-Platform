@@ -12,7 +12,7 @@ import {
   getProviderStatus,
   recordAudit,
 } from '@ai-trading/database';
-import type { RequestMeta } from '../../common/http/request-meta.js';
+import type { RequestMeta } from '@ai-trading/contracts';
 import { BudgetStatusService } from './budget.service.js';
 
 @Injectable()

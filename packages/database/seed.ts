@@ -2,6 +2,7 @@ import './load-env.js';
 import { pathToFileURL } from 'node:url';
 import { hash } from '@node-rs/argon2';
 import { and, eq, sql } from 'drizzle-orm';
+import { env } from '@ai-trading/configuration';
 import { hashPayload, ORB_CODE_REF, ORB_PARAMETER_SCHEMA } from '@ai-trading/domain';
 import { uuidv7 } from 'uuidv7';
 import { closeDatabase, db } from './client.js';
@@ -225,7 +226,7 @@ export async function seedDatabase(options: SeedOptions) {
   const accountCode = options.accountCode?.trim() || 'upstox-primary';
   const accountName = options.accountName?.trim() || 'Upstox Primary';
   const brokerUserRef = options.brokerUserRef?.trim() || null;
-  const tradingMode = process.env.TRADING_MODE === 'research' ? 'research' : 'offline';
+  const tradingMode = env.TRADING_MODE === 'research' ? 'research' : 'offline';
 
   if (!operatorEmail) throw new Error('SEED_OPERATOR_EMAIL is required');
   if (!options.password) {
@@ -760,8 +761,8 @@ export async function seedDatabase(options: SeedOptions) {
 }
 
 async function main(): Promise<void> {
-  const email = process.env.SEED_OPERATOR_EMAIL?.trim().toLowerCase();
-  const password = process.env.SEED_OPERATOR_PASSWORD;
+  const email = env.SEED_OPERATOR_EMAIL?.trim().toLowerCase();
+  const password = env.SEED_OPERATOR_PASSWORD;
   if (!email) throw new Error('SEED_OPERATOR_EMAIL is required');
   if (!password) {
     throw new Error('SEED_OPERATOR_PASSWORD is required before seeding an operator');
@@ -771,11 +772,11 @@ async function main(): Promise<void> {
     const summary = await seedDatabase({
       email,
       password,
-      operatorName: process.env.SEED_OPERATOR_NAME,
-      accountCode: process.env.SEED_ACCOUNT_CODE,
-      accountName: process.env.SEED_ACCOUNT_NAME,
-      brokerUserRef: process.env.SEED_BROKER_USER_REF,
-      forcePasswordReset: process.env.SEED_FORCE_PASSWORD_RESET === 'true',
+      operatorName: env.SEED_OPERATOR_NAME,
+      accountCode: env.SEED_ACCOUNT_CODE,
+      accountName: env.SEED_ACCOUNT_NAME,
+      brokerUserRef: env.SEED_BROKER_USER_REF,
+      forcePasswordReset: env.SEED_FORCE_PASSWORD_RESET,
     });
     console.log('Seed complete.');
     console.table(summary);

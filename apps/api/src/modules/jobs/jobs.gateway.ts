@@ -8,14 +8,12 @@ import {
 } from '@nestjs/websockets';
 import type { Server, Socket } from 'socket.io';
 import { Redis } from 'ioredis';
+import { env } from '@ai-trading/configuration';
+import { parseOriginList, SESSION_COOKIE } from '@ai-trading/contracts';
 import { JOB_EVENTS_CHANNEL, type JobBroadcast } from '@ai-trading/domain';
 import { AuthService } from '../auth/auth.service.js';
-import { SESSION_COOKIE } from '../../common/auth/auth.constants.js';
 
-const webOrigins = (process.env.WEB_URL ?? 'http://localhost:3000')
-  .split(',')
-  .map((origin) => origin.trim())
-  .filter(Boolean);
+const webOrigins = parseOriginList(env.WEB_URL);
 
 function cookieToken(cookieHeader: string | undefined): string | null {
   if (!cookieHeader) return null;

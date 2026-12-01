@@ -1,28 +1,7 @@
-export interface RateLimitConfig {
-  perSecond: number;
-  perMinute: number;
-  per30Minutes: number;
-}
+import { WINDOW_30_MINUTES, WINDOW_MINUTE, WINDOW_SECOND } from '@ai-trading/contracts/adapters';
+import type { RateLimitConfig, RateLimiter, RateLimitState } from '@ai-trading/contracts/adapters';
 
-export interface RateLimitState {
-  pausedUntil: number | null;
-  availableSecond: number;
-  availableMinute: number;
-  available30Minutes: number;
-}
-
-/**
- * The provider budget is global to the account, not per worker process. The
- * production implementation is Redis-backed; this interface keeps the worker
- * and tests honest about the three windows.
- */
-export interface RateLimiter {
-  acquire(): Promise<void>;
-  pause(milliseconds: number): Promise<void>;
-  state(): Promise<RateLimitState>;
-}
-
-const WINDOW_30_MINUTES = 30 * 60 * 1000;
+export type * from '@ai-trading/contracts/adapters';
 
 export class InMemoryRateLimiter implements RateLimiter {
   private readonly second: number[] = [];
@@ -67,17 +46,17 @@ export class InMemoryRateLimiter implements RateLimiter {
   }
 
   private prune(now: number): void {
-    pruneBefore(this.second, now - 1000);
-    pruneBefore(this.minute, now - 60_000);
+    pruneBefore(this.second, now - WINDOW_SECOND);
+    pruneBefore(this.minute, now - WINDOW_MINUTE);
     pruneBefore(this.thirtyMinutes, now - WINDOW_30_MINUTES);
   }
 
   private waitFor(now: number): number {
     if (this.second.length >= this.config.perSecond) {
-      return this.second[0]! + 1000 - now;
+      return this.second[0]! + WINDOW_SECOND - now;
     }
     if (this.minute.length >= this.config.perMinute) {
-      return this.minute[0]! + 60_000 - now;
+      return this.minute[0]! + WINDOW_MINUTE - now;
     }
     if (this.thirtyMinutes.length >= this.config.per30Minutes) {
       return this.thirtyMinutes[0]! + WINDOW_30_MINUTES - now;

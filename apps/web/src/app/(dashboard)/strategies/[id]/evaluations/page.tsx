@@ -1,10 +1,10 @@
 import Link from 'next/link';
 import { apiFetch, getSession } from '@/lib/api';
-import type { EvaluationRun, Paginated, StrategyDetail } from '@/lib/types';
-import { formatDateTime, formatMoney, formatNumber } from '@/lib/format';
-import { label } from '@/lib/labels';
-import { readLimit, readOffset } from '@/lib/pagination';
-import { backLinkFor, detailHref, originHref } from '@/lib/navigation';
+import type { EvaluationRun, Paginated, StrategyDetail } from '@ai-trading/contracts';
+import { formatDateTime, formatMoney, formatNumber } from '@ai-trading/contracts';
+import { label } from '@ai-trading/contracts';
+import { readLimit, readOffset } from '@ai-trading/contracts';
+import { backLinkFor, detailHref, originHref } from '@ai-trading/contracts';
 import { PageMeta } from '@/components/shell/page-meta';
 import { DetailHeader } from '@/components/dashboard/detail-header';
 import { TableCard } from '@/components/dashboard/table-card';

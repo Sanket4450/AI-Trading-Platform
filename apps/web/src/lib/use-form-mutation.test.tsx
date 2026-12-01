@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { UnauthorizedError } from './api-error';
-import { useFormMutation, type FormMutation } from './use-form-mutation';
+import { UnauthorizedError } from '@ai-trading/contracts';
+import type { FormMutation } from '@ai-trading/contracts';
+import { useFormMutation } from './use-form-mutation';
 
 const replace = vi.hoisted(() => vi.fn<(href: string) => void>());
 

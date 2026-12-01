@@ -4,8 +4,7 @@ import {
   qualityRule,
   systemIssue,
 } from '@ai-trading/market-data';
-
-export type IssueSource = 'ingestion' | 'validation' | 'reconciliation' | 'manual';
+import type { IssueSource, RecordIssueInput } from '@ai-trading/contracts';
 
 /** The identity a finding will occupy, so a writer can read its own prior evidence. */
 export function issueKey(values: {
@@ -24,16 +23,6 @@ export function issueKey(values: {
     scope: { ruleId: rule.ruleId, ...values.scope },
   });
 }
-
-export type RecordIssueInput = {
-  ruleId: string;
-  severity: 'info' | 'warning' | 'critical';
-  source: IssueSource;
-  providerId: string | null;
-  instrumentId: string | null;
-  scope: Record<string, unknown>;
-  payload: Record<string, unknown>;
-};
 
 /** Builds the finding without writing it, so a detector can sync a whole day at once. */
 export function buildIssue(values: RecordIssueInput) {

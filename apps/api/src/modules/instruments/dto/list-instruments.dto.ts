@@ -5,14 +5,8 @@ import {
   IsOptional,
   IsString,
 } from 'class-validator';
+import { INSTRUMENT_SEGMENTS } from '@ai-trading/contracts';
 import { OffsetQueryDto } from '../../../common/pagination/pagination.dto.js';
-
-export const INSTRUMENT_SEGMENTS = [
-  'NSE_EQ',
-  'BSE_EQ',
-  'NSE_INDEX',
-  'BSE_INDEX',
-] as const;
 
 export class ListInstrumentsDto extends OffsetQueryDto {
   @ApiPropertyOptional({ description: 'Case-insensitive symbol or name match.' })

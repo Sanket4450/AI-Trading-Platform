@@ -1,18 +1,15 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import type { ApiCallSummary, ExternalApiCall, ExternalApiCallPage } from '@/lib/types';
-import { formatDuration, formatNumber } from '@/lib/format';
+import type { ApiCallSummary, ExternalApiCall, ExternalApiCallPage } from '@ai-trading/contracts';
+import { formatDuration, formatNumber } from '@ai-trading/contracts';
 import { connectJobs } from '@/lib/realtime';
 import { apiRequest } from '@/lib/api-browser';
 import { Badge } from '@/components/ui/badge';
 import { EmptyState } from '@/components/dashboard/empty-state';
 import { cn } from '@/lib/utils';
-import { API_OUTCOME_ORDER, apiOutcomeMeta } from '../api-call-labels';
+import { API_CALLS_LIVE_REFRESH_MS, API_OUTCOME_ORDER, apiOutcomeMeta } from '@ai-trading/contracts';
 import { ApiCallTable } from './api-call-table';
-
-/** A burst is coalesced into one refetch, so the table always shows server-shaped rows. */
-const LIVE_REFRESH_MS = 800;
 
 function OutcomeChips({ summary }: { summary: ApiCallSummary }) {
   const counts = new Map(summary.outcomes.map((row) => [row.outcome, row.count]));
@@ -85,7 +82,7 @@ export function ApiCallsSection({
             setSummary(response.summary);
           })
           .catch(() => undefined);
-      }, LIVE_REFRESH_MS);
+      }, API_CALLS_LIVE_REFRESH_MS);
     });
 
     return () => {

@@ -7,13 +7,13 @@ import type {
   JobListResponse,
   Paginated,
   SystemIssue,
-} from '@/lib/types';
+} from '@ai-trading/contracts';
 import { INSTRUMENT_ISSUE_PAGE_LIMIT, PAGINATION_DEFAULT_LIMIT } from '@ai-trading/domain';
-import { readCursorValue, readLimit, readOffset } from '@/lib/pagination';
-import { formatDate, formatNumber } from '@/lib/format';
-import { label } from '@/lib/labels';
-import { displayStatus, statusTone } from '@/lib/status';
-import { backLinkFor } from '@/lib/navigation';
+import { readCursorValue, readLimit, readOffset } from '@ai-trading/contracts';
+import { formatDate, formatNumber } from '@ai-trading/contracts';
+import { label } from '@ai-trading/contracts';
+import { displayStatus, statusTone } from '@ai-trading/contracts';
+import { backLinkFor } from '@ai-trading/contracts';
 import { PageMeta } from '@/components/shell/page-meta';
 import { LiveJobRefresh } from '@/components/dashboard/live-job-refresh';
 import { StatCard, StatGrid } from '@/components/dashboard/stat-card';
@@ -43,7 +43,7 @@ import {
 import { InstrumentDetailActions } from '../instrument-actions';
 import { InstrumentJobProgress } from '@/features/jobs/components/instrument-job-progress';
 import { ApiCallsSection } from '@/features/jobs/components/api-calls';
-import { API_OUTCOME_OPTIONS, API_SERVICE_OPTIONS } from '@/features/jobs/api-call-labels';
+import { API_OUTCOME_OPTIONS, API_SERVICE_OPTIONS } from '@ai-trading/contracts';
 import { IssueList } from '@/features/issues/components/issue-list';
 import { Pagination } from '@/components/dashboard/pagination';
 

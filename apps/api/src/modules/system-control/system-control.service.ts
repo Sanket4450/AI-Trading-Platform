@@ -27,15 +27,9 @@ import {
   recordAudit,
 } from '@ai-trading/database';
 import { QUEUES, jobTypeOf } from '@ai-trading/domain';
-import type { RequestMeta } from '../../common/http/request-meta.js';
+import type { CheckResult, RequestMeta } from '@ai-trading/contracts';
 import type { QualityScanDto } from './dto/quality-scan.dto.js';
 import type { RepairGapsDto } from './dto/repair-gaps.dto.js';
-
-export interface CheckResult {
-  status: 'healthy' | 'unhealthy';
-  latencyMs: number | null;
-  error?: string;
-}
 
 @Injectable()
 export class SystemControlService implements OnModuleInit, OnModuleDestroy {

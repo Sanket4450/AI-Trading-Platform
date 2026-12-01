@@ -1,4 +1,4 @@
-import { statToneClasses, type StatTone } from '@/components/dashboard/stat-card';
+import { STAT_TONE_CLASSES, type StatTone } from '@ai-trading/contracts';
 import { cn } from '@/lib/utils';
 
 export interface TableSummaryItem {
@@ -29,7 +29,7 @@ export function TableSummary({
           <dd
             className={cn(
               'truncate text-sm font-semibold leading-tight tracking-tight',
-              statToneClasses[item.tone ?? 'default'],
+              STAT_TONE_CLASSES[item.tone ?? 'default'],
             )}
             title={item.hint}
           >

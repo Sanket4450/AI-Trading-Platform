@@ -29,25 +29,12 @@ import {
   recordAudit,
   updateJobRun,
 } from '@ai-trading/database';
-import type { RequestMeta } from '../../common/http/request-meta.js';
+import type {
+  FetchScope,
+  RequestMeta,
+  ScopedInstrument,
+} from '@ai-trading/contracts';
 import type { FetchInstrumentDto } from './dto/instrument-coverage-query.dto.js';
-
-interface ScopedInstrument {
-  instrumentId: string;
-  symbol: string;
-  name: string;
-  tickSize: string;
-  listedOn: string | null;
-  delistedOn: string | null;
-  isActive: boolean;
-  externalKey: string | null;
-}
-
-interface FetchScope {
-  instrument: ScopedInstrument;
-  from: string;
-  to: string;
-}
 
 /**
  * Per-instrument historical fetch: one parent plan job with a single child job.

@@ -14,20 +14,7 @@ import {
   revokeSession,
 } from '@ai-trading/database';
 import { sha256Hex } from '@ai-trading/domain';
-import { SESSION_COOKIE } from '../../common/auth/auth.constants.js';
-
-export interface PublicUser {
-  id: string;
-  email: string;
-  displayName: string;
-  role: string;
-}
-
-export interface LoginResult {
-  token: string;
-  expiresAt: Date;
-  user: PublicUser;
-}
+import { SESSION_COOKIE, type LoginResult } from '@ai-trading/contracts';
 
 @Injectable()
 export class AuthService {

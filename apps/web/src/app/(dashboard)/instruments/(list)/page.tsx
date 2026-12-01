@@ -1,9 +1,14 @@
 import { apiFetch } from '@/lib/api';
-import type { InstrumentCoverageRow, Paginated } from '@/lib/types';
-import { formatDateTime, formatNumber } from '@/lib/format';
-import { label } from '@/lib/labels';
-import { displayStatus, statusTone } from '@/lib/status';
-import { readLimit, readOffset } from '@/lib/pagination';
+import type {
+  InstrumentCoverageRow,
+  InstrumentListSearchParams,
+  Paginated,
+} from '@ai-trading/contracts';
+import { DATA_STATUSES } from '@ai-trading/contracts';
+import { formatDateTime, formatNumber } from '@ai-trading/contracts';
+import { label } from '@ai-trading/contracts';
+import { displayStatus, statusTone } from '@ai-trading/contracts';
+import { readLimit, readOffset } from '@ai-trading/contracts';
 import { TableCard } from '@/components/dashboard/table-card';
 import { TableSummary } from '@/components/dashboard/table-summary';
 import { StatusBadge } from '@/components/dashboard/status-badge';
@@ -15,7 +20,7 @@ import { PageSizeSelect } from '@/components/dashboard/page-size-select';
 import { Pagination } from '@/components/dashboard/pagination';
 import { InstrumentRowActions } from '../instrument-actions';
 import { FilterSelect, SearchFilter, TableFilters } from '@/components/dashboard/table-filters';
-import { detailHref, originHref } from '@/lib/navigation';
+import { detailHref, originHref } from '@ai-trading/contracts';
 import { Badge } from '@/components/ui/badge';
 import {
   Table,
@@ -26,23 +31,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 
-type SearchParams = Promise<{
-  dataStatus?: string;
-  search?: string;
-  limit?: string | string[];
-  offset?: string | string[];
-}>;
-
-const dataStatuses = [
-  'complete',
-  'partial_mismatch',
-  'missing',
-  'pending',
-  'not_applicable',
-  'needs_review',
-];
-
-export default async function InstrumentsPage({ searchParams }: { searchParams: SearchParams }) {
+export default async function InstrumentsPage({ searchParams }: { searchParams: InstrumentListSearchParams }) {
   const params = await searchParams;
   const from = originHref('/instruments', params);
   const limit = readLimit(params.limit);
@@ -120,7 +109,7 @@ export default async function InstrumentsPage({ searchParams }: { searchParams: 
               submitOnChange
               options={[
                 { value: '', label: 'Any status' },
-                ...dataStatuses.map((value) => ({ value, label: label(value) })),
+                ...DATA_STATUSES.map((value) => ({ value, label: label(value) })),
               ]}
             />
           </TableFilters>

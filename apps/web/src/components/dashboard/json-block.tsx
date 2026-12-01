@@ -1,4 +1,4 @@
-import { prettyJson } from '@/lib/format';
+import { prettyJson } from '@ai-trading/contracts';
 
 export function JsonBlock({ value, className }: { value: unknown; className?: string }) {
   return (

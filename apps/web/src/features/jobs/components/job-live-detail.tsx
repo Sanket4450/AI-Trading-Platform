@@ -10,10 +10,17 @@ import type {
   JobRun,
   JobStage,
   Paginated,
-} from '@/lib/types';
-import { formatDateTime, formatDuration, formatNumber } from '@/lib/format';
-import { label } from '@/lib/labels';
-import type { RouteSearchParams } from '@/lib/navigation';
+} from '@ai-trading/contracts';
+import {
+  CLOSED_JOB_EVENT_TYPES,
+  formatDateTime,
+  formatDuration,
+  formatNumber,
+  JOB_PANEL_HEIGHT,
+  TERMINAL_JOB_STATUSES,
+} from '@ai-trading/contracts';
+import { label } from '@ai-trading/contracts';
+import type { RouteSearchParams } from '@ai-trading/contracts';
 import { connectJobs } from '@/lib/realtime';
 import { apiRequest } from '@/lib/api-browser';
 import { Button } from '@/components/ui/button';
@@ -25,32 +32,22 @@ import { TableRefreshButton } from '@/components/dashboard/table-actions';
 import { MultiSelectFilter, TableFilters } from '@/components/dashboard/table-filters';
 import { PageSizeSelect } from '@/components/dashboard/page-size-select';
 import { Pagination } from '@/components/dashboard/pagination';
-import { API_OUTCOME_OPTIONS, API_SERVICE_OPTIONS } from '../api-call-labels';
+import { API_OUTCOME_OPTIONS, API_SERVICE_OPTIONS } from '@ai-trading/contracts';
 import {
-  JOB_PANEL_MAX_HEIGHT_PX,
-  JOB_PANEL_MIN_HEIGHT_PX,
   TIMELINE_EVENT_WINDOW,
-} from '../constants';
+} from '@ai-trading/contracts';
 import { StageRail } from './stage-rail';
 import { EventTimeline } from './event-timeline';
 import { ApiCallsSection } from './api-calls';
-import { progressFromEvent } from '../progress';
-
-const TERMINAL = new Set(['succeeded', 'failed', 'partially_failed', 'cancelled']);
-const CLOSED = new Set(['completed', 'failed', 'skipped']);
-
-const PANEL_HEIGHT = {
-  minHeight: JOB_PANEL_MIN_HEIGHT_PX,
-  maxHeight: JOB_PANEL_MAX_HEIGHT_PX,
-};
+import { progressFromEvent } from '@ai-trading/contracts';
 
 function deriveStage(run: JobRun, key: string, events: JobEvent[]): JobStage | null {
   const forStage = events.filter((event) => event.stage === key);
   if (forStage.length === 0) return null;
 
-  const terminal = TERMINAL.has(run.status);
+  const terminal = TERMINAL_JOB_STATUSES.has(run.status);
   const entered = forStage.find((event) => event.type === 'entered') ?? null;
-  const closed = [...forStage].reverse().find((event) => CLOSED.has(event.type)) ?? null;
+  const closed = [...forStage].reverse().find((event) => CLOSED_JOB_EVENT_TYPES.has(event.type)) ?? null;
   const progress = [...forStage].reverse().find((event) => event.type === 'progress') ?? null;
 
   let status = 'pending';
@@ -247,7 +244,7 @@ export function JobLiveDetail({
   }, [resync, runId]);
 
   const run = detail.run;
-  const active = !TERMINAL.has(run.status);
+  const active = !TERMINAL_JOB_STATUSES.has(run.status);
   const stages = mergeStages(detail);
   const visibleEvents = showAll ? detail.events : detail.events.slice(0, TIMELINE_EVENT_WINDOW);
   const canShowAll = !showAll && detail.eventsPage.total > visibleEvents.length;
@@ -372,7 +369,7 @@ export function JobLiveDetail({
               <TableRefreshButton label="Refresh timeline" />
             </>
           }
-          style={PANEL_HEIGHT}
+          style={JOB_PANEL_HEIGHT}
           contentClassName="flex min-h-0 flex-1 flex-col"
         >
           <p className="text-muted-foreground text-xs">
@@ -387,7 +384,7 @@ export function JobLiveDetail({
         <SectionCard
           title="Run context"
           description="Inputs, correlation and terminal detail."
-          style={PANEL_HEIGHT}
+          style={JOB_PANEL_HEIGHT}
           contentClassName="min-h-0 flex-1 overflow-auto"
         >
           <KeyValueGrid

@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import type { CursorKey } from '@ai-trading/contracts';
 import {
   canonicalJson,
   PAGINATION_CURSOR_VERSION,
@@ -6,11 +7,7 @@ import {
   sha256Hex,
 } from '@ai-trading/domain';
 
-/** Sort value and unique tie-break of the last row on a page. */
-export interface CursorKey {
-  key: string;
-  id: string;
-}
+export type { CursorKey };
 
 /**
  * Fingerprint of the filter set. A cursor only continues the exact query that produced it, so a

@@ -3,10 +3,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { jobTypeOf, type JobRunBroadcast } from '@ai-trading/domain';
-import type { JobRun } from '@/lib/types';
-import { formatDateTime, formatDuration } from '@/lib/format';
-import { label } from '@/lib/labels';
-import { detailHref } from '@/lib/navigation';
+import type { JobRun } from '@ai-trading/contracts';
+import { formatDateTime, formatDuration, TERMINAL_JOB_STATUSES } from '@ai-trading/contracts';
+import { label } from '@ai-trading/contracts';
+import { detailHref } from '@ai-trading/contracts';
 import { connectJobs } from '@/lib/realtime';
 import { StatusBadge } from '@/components/dashboard/status-badge';
 import { Button } from '@/components/ui/button';
@@ -22,9 +22,7 @@ import {
   TableActionLink,
   TableActions,
 } from '@/components/dashboard/table-actions';
-import { progressFromEvent } from '../progress';
-
-const TERMINAL = new Set(['succeeded', 'failed', 'partially_failed', 'cancelled']);
+import { progressFromEvent } from '@ai-trading/contracts';
 
 function runDuration(run: JobRunBroadcast): number | null {
   if (!run.startedAt || !run.finishedAt) return null;
@@ -196,7 +194,7 @@ export function JobsLive({
               </TableCell>
             </TableRow>
           ) : null}
-          {items.some((run) => !TERMINAL.has(run.status)) ? (
+          {items.some((run) => !TERMINAL_JOB_STATUSES.has(run.status)) ? (
             <TableRow className="hover:bg-transparent">
               <TableCell colSpan={7} className="text-muted-foreground py-2 text-[11px]">
                 Live · updates stream in while jobs are active

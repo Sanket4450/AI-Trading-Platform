@@ -29,6 +29,6 @@
     "vitest": "catalog:"
   },
   "dependencies": {
-    "@ai-trading/domain": "workspace:*"
+    "@ai-trading/contracts": "workspace:*"
   }
 }

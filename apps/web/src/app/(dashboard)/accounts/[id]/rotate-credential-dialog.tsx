@@ -2,22 +2,14 @@
 
 import { KeyRound } from 'lucide-react';
 import { apiRequest } from '@/lib/api-browser';
-import { apiErrorMessage } from '@/lib/api-error';
-import { formString } from '@/lib/form';
+import { apiErrorMessage } from '@ai-trading/contracts';
+import { formString } from '@ai-trading/contracts';
 import { useFormMutation } from '@/lib/use-form-mutation';
-import { label } from '@/lib/labels';
+import { CREDENTIAL_TYPES, label } from '@ai-trading/contracts';
 import { FormDialog } from '@/components/dashboard/form-dialog';
 import { FormField, FormSelect } from '@/components/dashboard/form-field';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-
-const credentialTypes = [
-  'api_key',
-  'api_secret',
-  'access_token',
-  'refresh_token',
-  'totp_secret',
-] as const;
 
 function accountsPath(accountId: string, flag: string, value: string): string {
   const path = accountId ? `/accounts/${accountId}` : '/accounts';
@@ -74,7 +66,7 @@ export function RotateCredentialDialog({
           id="credentialType"
           name="credentialType"
           defaultValue="access_token"
-          options={credentialTypes.map((type) => ({ value: type, label: label(type) }))}
+          options={CREDENTIAL_TYPES.map((type) => ({ value: type, label: label(type) }))}
         />
       </FormField>
       <FormField label="Expires at" htmlFor="expiresAt">

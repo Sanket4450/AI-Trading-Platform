@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Bar } from '@ai-trading/domain';
+import type { Bar } from '@ai-trading/contracts/domain';
 import {
   ceilToTick,
   cumulativeVwap,

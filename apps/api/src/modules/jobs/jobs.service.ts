@@ -34,19 +34,21 @@ import {
   readCursor,
 } from '../../common/pagination/cursor.js';
 import { backwardPage, forwardPage } from '../../common/pagination/page.js';
-import type { RequestMeta } from '../../common/http/request-meta.js';
+import {
+  CLOSED_JOB_EVENT_TYPES,
+  TERMINAL_JOB_STATUSES,
+  type RequestMeta,
+} from '@ai-trading/contracts';
 import type { JobApiCallQueryDto } from './dto/job-api-call-query.dto.js';
 import type { JobEventQueryDto } from './dto/job-event-query.dto.js';
 import type { JobQueryDto } from './dto/job-query.dto.js';
 import { createApiCallMapper } from '../api-calls/api-call.mapper.js';
 import { JobEventsPublisher } from './jobs-events.publisher.js';
-
-type RunRow = NonNullable<Awaited<ReturnType<typeof getJobRun>>>;
-type EventRow = Awaited<ReturnType<typeof getAllJobRunEvents>>[number];
-type ListRow = Awaited<ReturnType<typeof listTrackedJobRuns>>['items'][number];
-
-const TERMINAL_STATUSES = new Set(['succeeded', 'failed', 'partially_failed', 'cancelled']);
-const CLOSED_TYPES = new Set(['completed', 'failed', 'skipped']);
+import type {
+  JobEventRow as EventRow,
+  JobRunRow as RunRow,
+  TrackedJobListRow as ListRow,
+} from '@ai-trading/database';
 
 function recordOf(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value)
@@ -170,12 +172,12 @@ function broadcastOf(row: RunRow): JobRunBroadcast {
 
 /** Derives the fixed stage rail from the catalog plus the recorded facts. */
 function deriveStages(run: RunRow, events: EventRow[]) {
-  const terminal = TERMINAL_STATUSES.has(run.status);
+  const terminal = TERMINAL_JOB_STATUSES.has(run.status);
 
   return stagesForJob(run.jobName).map((key) => {
     const stageEvents = events.filter((event) => event.stage === key);
     const entered = stageEvents.find((event) => event.type === 'entered') ?? null;
-    const closed = [...stageEvents].reverse().find((event) => CLOSED_TYPES.has(event.type)) ?? null;
+    const closed = [...stageEvents].reverse().find((event) => CLOSED_JOB_EVENT_TYPES.has(event.type)) ?? null;
     const progress = [...stageEvents].reverse().find((event) => event.type === 'progress') ?? null;
 
     let status = 'pending';
@@ -399,7 +401,7 @@ export class JobsService {
   async cancel(id: string, actorUserId: string, meta: RequestMeta) {
     const run = await getJobRun(id);
     if (!run) throw new NotFoundException('Job not found');
-    if (TERMINAL_STATUSES.has(run.status)) return run;
+    if (TERMINAL_JOB_STATUSES.has(run.status)) return run;
 
     const updated = await updateJobRun(id, {
       status: 'cancelled',

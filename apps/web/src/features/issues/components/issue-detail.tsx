@@ -1,8 +1,8 @@
 import Link from 'next/link';
-import type { SystemIssue } from '@/lib/types';
-import { formatClock, formatDate, formatDateTime, formatNumber } from '@/lib/format';
-import { label } from '@/lib/labels';
-import { detailHref } from '@/lib/navigation';
+import type { SystemIssue } from '@ai-trading/contracts';
+import { formatClock, formatDate, formatDateTime, formatNumber } from '@ai-trading/contracts';
+import { label } from '@ai-trading/contracts';
+import { detailHref } from '@ai-trading/contracts';
 import { Badge } from '@/components/ui/badge';
 import { StatusBadge } from '@/components/dashboard/status-badge';
 import { KeyValueGrid } from '@/components/dashboard/key-value-grid';
@@ -15,24 +15,9 @@ import {
   issueError,
   issueFieldLabel,
   issueWindow,
+  GROUPED_ISSUE_KEYS,
   type IssueGapRun,
-} from '../issue-format';
-
-/** Payload keys that get their own grouped presentation above the readable field list. */
-const GROUPED_KEYS = new Set([
-  'expected',
-  'observed',
-  'unknown',
-  'error',
-  'window',
-  'from',
-  'to',
-  'tradingDate',
-  'windowStart',
-  'windowEnd',
-  'sessionOpen',
-  'sessionClose',
-]);
+} from '@ai-trading/contracts';
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
@@ -127,7 +112,7 @@ export function IssueDetailContent({
     ? issue.payload.unknown.filter((value): value is string => typeof value === 'string')
     : [];
   const evidence = Object.entries(issue.payload).filter(
-    ([key, value]) => !GROUPED_KEYS.has(key) && isRenderableIssueField(key, value),
+    ([key, value]) => !GROUPED_ISSUE_KEYS.has(key) && isRenderableIssueField(key, value),
   );
 
   return (

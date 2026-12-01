@@ -7,23 +7,16 @@ import {
   IsUUID,
   MinLength,
 } from 'class-validator';
-
-export const credentialTypes = [
-  'api_key',
-  'api_secret',
-  'access_token',
-  'refresh_token',
-  'totp_secret',
-] as const;
+import { CREDENTIAL_TYPES } from '@ai-trading/contracts';
 
 export class CreateCredentialDto {
   @ApiProperty({ format: 'uuid' })
   @IsUUID()
   providerId!: string;
 
-  @ApiProperty({ enum: [...credentialTypes] })
-  @IsIn(credentialTypes)
-  credentialType!: (typeof credentialTypes)[number];
+  @ApiProperty({ enum: [...CREDENTIAL_TYPES] })
+  @IsIn(CREDENTIAL_TYPES)
+  credentialType!: (typeof CREDENTIAL_TYPES)[number];
 
   @ApiProperty({
     minLength: 1,

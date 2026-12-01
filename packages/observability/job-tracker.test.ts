@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { JobTracker } from './job-tracker.js';
-import type { JobEventInput, JobStore } from './types.js';
+import type { JobEventInput, JobStore } from '@ai-trading/contracts/observability';
 
 function createStore(): {
   store: JobStore;

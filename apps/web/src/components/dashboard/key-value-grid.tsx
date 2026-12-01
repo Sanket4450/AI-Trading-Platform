@@ -1,10 +1,5 @@
+import { KEY_VALUE_COLUMN_CLASSES } from '@ai-trading/contracts';
 import { cn } from '@/lib/utils';
-
-const columnClasses = {
-  2: 'sm:grid-cols-2',
-  3: 'sm:grid-cols-2 xl:grid-cols-3',
-  4: 'sm:grid-cols-2 xl:grid-cols-4',
-} as const;
 
 export interface KeyValueItem {
   label: string;
@@ -19,11 +14,11 @@ export function KeyValueGrid({
   className,
 }: {
   items: KeyValueItem[];
-  columns?: keyof typeof columnClasses;
+  columns?: keyof typeof KEY_VALUE_COLUMN_CLASSES;
   className?: string;
 }) {
   return (
-    <dl className={cn('grid gap-3 text-sm', columnClasses[columns], className)}>
+    <dl className={cn('grid gap-3 text-sm', KEY_VALUE_COLUMN_CLASSES[columns], className)}>
       {items.map((item) => (
         <div key={item.label} className="min-w-0">
           <dt className="text-muted-foreground text-xs">{item.label}</dt>

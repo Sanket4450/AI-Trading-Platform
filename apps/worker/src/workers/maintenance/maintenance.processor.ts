@@ -7,10 +7,8 @@ import {
   refreshDailyStats,
   updateJobRun,
 } from '@ai-trading/database';
+import { API_CALL_RETENTION_DAYS } from '@ai-trading/contracts';
 import { JobTrackingService } from '../../observability/job-tracking.service.js';
-
-/** The API call ledger is a debugging surface, not an archive. */
-const API_CALL_RETENTION_DAYS = 90;
 
 @Processor(QUEUES.maintenance)
 export class MaintenanceProcessor extends WorkerHost {

@@ -1,14 +1,14 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import type { SystemIssue } from '@/lib/types';
+import type { SystemIssue } from '@ai-trading/contracts';
 import { apiRequest } from '@/lib/api-browser';
-import { label } from '@/lib/labels';
+import { label } from '@ai-trading/contracts';
 import { DetailDialog } from '@/components/dashboard/detail-dialog';
 import { TableActionButton } from '@/components/dashboard/table-actions';
 import { Skeleton } from '@/components/ui/skeleton';
 import { IssueDetailContent } from './issue-detail';
-import { issueDescription, type IssuePreview } from '../issue-format';
+import { issueDescription, type IssuePreview } from '@ai-trading/contracts';
 
 function IssueDialogSkeleton() {
   return (

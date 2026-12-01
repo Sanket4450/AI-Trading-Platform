@@ -1,19 +1,19 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { apiFetch } from '@/lib/api';
-import { ApiError } from '@/lib/api-error';
+import { ApiError } from '@ai-trading/contracts';
 import type {
   Account,
   AccountAccess,
   AccountPermission,
   EquitySnapshot,
   Paginated,
-} from '@/lib/types';
+} from '@ai-trading/contracts';
 import { PAGINATION_DEFAULT_LIMIT } from '@ai-trading/domain';
-import { readCursorValue, readOffset } from '@/lib/pagination';
-import { formatDateTime, formatMoney, formatNumber } from '@/lib/format';
-import { label } from '@/lib/labels';
-import { backLinkFor, detailHref } from '@/lib/navigation';
+import { readCursorValue, readOffset } from '@ai-trading/contracts';
+import { formatDateTime, formatMoney, formatNumber } from '@ai-trading/contracts';
+import { label } from '@ai-trading/contracts';
+import { backLinkFor, detailHref } from '@ai-trading/contracts';
 import { PageMeta } from '@/components/shell/page-meta';
 import { StatCard, StatGrid } from '@/components/dashboard/stat-card';
 import { SectionCard } from '@/components/dashboard/section-card';
@@ -37,20 +37,9 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import type { TradingSession } from '@ai-trading/contracts';
 import { Pagination } from '@/components/dashboard/pagination';
 import { RotateCredentialDialog } from './rotate-credential-dialog';
-
-interface TradingSession {
-  id: string;
-  tradingDate: string;
-  mode: string;
-  status: string;
-  startedAt: string | null;
-  endedAt: string | null;
-  openingEquity: string | null;
-  closingEquity: string | null;
-  killSwitchEngaged: boolean;
-}
 
 export default async function AccountDetailPage({
   params,

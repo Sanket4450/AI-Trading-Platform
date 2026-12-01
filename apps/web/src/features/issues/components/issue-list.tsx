@@ -1,7 +1,7 @@
 import { EmptyState } from '@/components/dashboard/empty-state';
 import { cn } from '@/lib/utils';
 import { IssueSummary } from './issue-summary';
-import type { IssueSummaryRow } from '../issue-format';
+import type { IssueSummaryRow } from '@ai-trading/contracts';
 
 export function IssueList({
   issues,

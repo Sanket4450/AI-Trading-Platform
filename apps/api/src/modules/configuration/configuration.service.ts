@@ -28,7 +28,7 @@ import type {
 } from './dto/create-configuration.dto.js';
 import type { ListConfigurationDto } from './dto/list-configuration.dto.js';
 import { diffJson } from './json-diff.js';
-import type { RequestMeta } from '../../common/http/request-meta.js';
+import type { RequestMeta } from '@ai-trading/contracts';
 
 @Injectable()
 export class ConfigurationService {

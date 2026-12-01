@@ -16,6 +16,12 @@ import {
   ValidateNested,
 } from 'class-validator';
 import {
+  CORPORATE_ACTION_TYPES,
+  DATA_STATUSES,
+  FETCH_STATUSES,
+  ISO_DATE_PATTERN,
+} from '@ai-trading/contracts';
+import {
   INSTRUMENT_ISSUE_PAGE_LIMIT,
   PAGINATION_MAX_LIMIT,
 } from '@ai-trading/domain';
@@ -23,38 +29,6 @@ import {
   CursorQueryDto,
   OffsetQueryDto,
 } from '../../../common/pagination/pagination.dto.js';
-
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
-
-export const FETCH_STATUSES = [
-  'not_requested',
-  'queued',
-  'fetching',
-  'fetched',
-  'partial',
-  'failed',
-  'cancelled',
-  'stale',
-] as const;
-
-export const DATA_STATUSES = [
-  'complete',
-  'partial_mismatch',
-  'missing',
-  'pending',
-  'not_applicable',
-  'needs_review',
-] as const;
-
-export const CORPORATE_ACTION_TYPES = [
-  'split',
-  'bonus',
-  'dividend',
-  'merger',
-  'demerger',
-  'rights',
-  'symbol_change',
-] as const;
 
 export class InstrumentCoverageQueryDto extends OffsetQueryDto {
   @ApiPropertyOptional({ enum: [...FETCH_STATUSES] })
@@ -104,12 +78,12 @@ export class FetchInstrumentDto {
 
   @ApiPropertyOptional({ format: 'date' })
   @IsOptional()
-  @Matches(DATE)
+  @Matches(ISO_DATE_PATTERN)
   from?: string;
 
   @ApiPropertyOptional({ format: 'date' })
   @IsOptional()
-  @Matches(DATE)
+  @Matches(ISO_DATE_PATTERN)
   to?: string;
 
   @ApiPropertyOptional({
@@ -133,12 +107,12 @@ export class FetchInstrumentDto {
 export class RecomputeInstrumentCoverageDto {
   @ApiPropertyOptional({ format: 'date' })
   @IsOptional()
-  @Matches(DATE)
+  @Matches(ISO_DATE_PATTERN)
   from?: string;
 
   @ApiPropertyOptional({ format: 'date' })
   @IsOptional()
-  @Matches(DATE)
+  @Matches(ISO_DATE_PATTERN)
   to?: string;
 }
 
@@ -156,7 +130,7 @@ export class CorporateActionRowDto {
   symbol?: string;
 
   @ApiProperty({ format: 'date' })
-  @Matches(DATE)
+  @Matches(ISO_DATE_PATTERN)
   exDate!: string;
 
   @ApiProperty({ enum: [...CORPORATE_ACTION_TYPES] })

@@ -1,10 +1,8 @@
 import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
-import type { Job } from 'bullmq';
 import { stagesForJob } from '@ai-trading/domain';
 import { JobTracker, type JobStageOutcome } from '@ai-trading/observability';
+import type { TrackedJob } from '@ai-trading/contracts/worker';
 import { JobStoreService } from './job-store.js';
-
-type TrackedJob = Pick<Job, 'name' | 'data' | 'attemptsMade'>;
 
 function jobRunIdOf(data: unknown): string | null {
   if (!data || typeof data !== 'object') return null;

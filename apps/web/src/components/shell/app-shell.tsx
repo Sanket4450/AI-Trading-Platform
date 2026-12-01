@@ -20,10 +20,10 @@ import { PageMetaProvider } from '@/components/shell/page-meta';
 import { SignOutButton } from '@/components/shell/sign-out-button';
 import { ThemeToggle } from '@/components/shell/theme-toggle';
 import { InfoTooltip } from '@/components/ui/info-tooltip';
-import { label } from '@/lib/labels';
-import { routeMetaFor } from '@/lib/route-meta';
+import { label, MODE_EXPLANATIONS } from '@ai-trading/contracts';
+import { routeMetaFor } from '@ai-trading/contracts';
 import { cn } from '@/lib/utils';
-import type { SessionUser } from '@/lib/types';
+import type { SessionUser } from '@ai-trading/contracts';
 
 const navigation = [
   { href: '/', label: 'Overview', icon: LayoutDashboard },
@@ -41,14 +41,6 @@ function isActive(pathname: string, href: string): boolean {
   if (href === '/') return pathname === '/';
   return pathname === href || pathname.startsWith(`${href}/`);
 }
-
-const modeExplanations: Record<string, string> = {
-  offline: 'Offline mode. No provider network calls, broker writes or order routes.',
-  research: 'Research mode. Read-only ingestion and validation; no order routes exist.',
-  backtesting: 'Backtesting mode. Historical replay only; no live orders.',
-  paper: 'Paper mode. Simulated execution only; no broker orders are sent.',
-  live: 'Live mode. Controlled broker execution is enabled.',
-};
 
 interface HeaderOverride {
   title?: string;
@@ -77,7 +69,7 @@ export function AppShell({
   const description = headerOverride?.description ?? routeMeta.description;
   const actions = headerOverride?.actions;
   const modeExplanation =
-    modeExplanations[mode] ?? `${mode} mode. Trading mode controls what the system may do.`;
+    MODE_EXPLANATIONS[mode] ?? `${mode} mode. Trading mode controls what the system may do.`;
 
   return (
     <PageMetaProvider onMeta={setPageMeta}>

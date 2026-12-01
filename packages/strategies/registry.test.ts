@@ -4,7 +4,7 @@ import {
   ORB_PARAMETER_DEFAULTS,
   ORB_PARAMETER_SCHEMA,
   ORB_STRATEGY_CODE,
-} from '@ai-trading/domain';
+} from '@ai-trading/contracts/domain';
 import {
   parseCodeRef,
   registeredStrategy,

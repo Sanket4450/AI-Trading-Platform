@@ -6,44 +6,45 @@ import {
 } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-
-const ALGORITHM = 'aes-256-gcm';
-const VERSION = 1;
-const NONCE_BYTES = 12;
-const TAG_BYTES = 16;
+import {
+  CREDENTIAL_ALGORITHM,
+  CREDENTIAL_ENVELOPE_VERSION,
+  CREDENTIAL_NONCE_BYTES,
+  CREDENTIAL_TAG_BYTES,
+} from '@ai-trading/contracts';
 
 @Injectable()
 export class CredentialEncryptionService {
   constructor(private readonly config: ConfigService) {}
 
   keyVersion(): number {
-    return VERSION;
+    return CREDENTIAL_ENVELOPE_VERSION;
   }
 
   encrypt(plaintext: string): Buffer {
     const key = this.key();
-    const nonce = randomBytes(NONCE_BYTES);
-    const cipher = createCipheriv(ALGORITHM, key, nonce);
+    const nonce = randomBytes(CREDENTIAL_NONCE_BYTES);
+    const cipher = createCipheriv(CREDENTIAL_ALGORITHM, key, nonce);
     const encrypted = Buffer.concat([
       cipher.update(plaintext, 'utf8'),
       cipher.final(),
     ]);
     const tag = cipher.getAuthTag();
-    return Buffer.concat([Buffer.from([VERSION]), nonce, tag, encrypted]);
+    return Buffer.concat([Buffer.from([CREDENTIAL_ENVELOPE_VERSION]), nonce, tag, encrypted]);
   }
 
   decrypt(payload: Buffer): string {
-    if (payload.length <= 1 + NONCE_BYTES + TAG_BYTES) {
+    if (payload.length <= 1 + CREDENTIAL_NONCE_BYTES + CREDENTIAL_TAG_BYTES) {
       throw new Error('Encrypted credential payload is too short');
     }
     const version = payload[0];
-    if (version !== VERSION) {
+    if (version !== CREDENTIAL_ENVELOPE_VERSION) {
       throw new Error(`Unsupported credential encryption version ${version}`);
     }
-    const nonce = payload.subarray(1, 1 + NONCE_BYTES);
-    const tag = payload.subarray(1 + NONCE_BYTES, 1 + NONCE_BYTES + TAG_BYTES);
-    const ciphertext = payload.subarray(1 + NONCE_BYTES + TAG_BYTES);
-    const decipher = createDecipheriv(ALGORITHM, this.key(), nonce);
+    const nonce = payload.subarray(1, 1 + CREDENTIAL_NONCE_BYTES);
+    const tag = payload.subarray(1 + CREDENTIAL_NONCE_BYTES, 1 + CREDENTIAL_NONCE_BYTES + CREDENTIAL_TAG_BYTES);
+    const ciphertext = payload.subarray(1 + CREDENTIAL_NONCE_BYTES + CREDENTIAL_TAG_BYTES);
+    const decipher = createDecipheriv(CREDENTIAL_ALGORITHM, this.key(), nonce);
     decipher.setAuthTag(tag);
     return Buffer.concat([
       decipher.update(ciphertext),

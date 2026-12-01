@@ -2,12 +2,12 @@
 
 import { useState } from 'react';
 import { LoaderCircle } from 'lucide-react';
-import type { InstrumentCoverageDetail, InstrumentCoverageRow } from '@/lib/types';
+import type { InstrumentCoverageDetail, InstrumentCoverageRow } from '@ai-trading/contracts';
 import {
   coverageCancelCopy,
   coverageFetchCopy,
   coverageRecomputeCopy,
-} from '@/lib/coverage-actions';
+} from '@ai-trading/contracts';
 import { ConfirmDialog } from '@/components/dashboard/confirm-dialog';
 import {
   TableActionButton,

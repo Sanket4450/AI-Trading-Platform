@@ -45,7 +45,6 @@ describe('shared strategy contract', () => {
     const sources = [
       strategySource('index.ts'),
       strategySource('registry.ts'),
-      strategySource('parameters.ts'),
       strategySource('opening-range-breakout/strategy.ts'),
       strategySource('opening-range-breakout/evaluator.ts'),
     ].join('\n');

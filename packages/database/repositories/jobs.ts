@@ -272,3 +272,8 @@ export async function getJobRunSummary() {
 
   return row;
 }
+
+/** App-internal projections derived from Drizzle repository returns. */
+export type JobRunRow = NonNullable<Awaited<ReturnType<typeof getJobRun>>>;
+export type JobEventRow = Awaited<ReturnType<typeof getAllJobRunEvents>>[number];
+export type TrackedJobListRow = Awaited<ReturnType<typeof listTrackedJobRuns>>['items'][number];

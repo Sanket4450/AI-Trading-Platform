@@ -2,26 +2,15 @@ import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import type { ExternalApiCallEvent, ExternalApiCallSink } from '@ai-trading/adapters';
 import { readExternalApiScope, type ApiCallBroadcast } from '@ai-trading/domain';
 import { insertExternalApiCalls } from '@ai-trading/database';
+import {
+  EXTERNAL_API_RECORDER_FLUSH_MS,
+  EXTERNAL_API_RECORDER_MAX_BATCH,
+  EXTERNAL_API_RECORDER_MAX_BUFFER,
+} from '@ai-trading/contracts';
+import type { ApiCallBroadcastRow } from '@ai-trading/contracts/worker';
 import { JobEventsPublisher } from './job-events.publisher.js';
 
-const FLUSH_MS = 250;
-const MAX_BATCH = 100;
-/** Hard ceiling so a stalled database cannot grow the buffer without bound. */
-const MAX_BUFFER = 1_000;
-
-function broadcast(row: {
-  id: number;
-  jobRunId: string | null;
-  instrumentId: string | null;
-  startedAt: Date;
-  latencyMs: number;
-  service: string;
-  operation: string;
-  requestScope: unknown;
-  statusCode: number | null;
-  outcome: string;
-  errorBody: string | null;
-}): ApiCallBroadcast {
+function broadcast(row: ApiCallBroadcastRow): ApiCallBroadcast {
   return {
     id: row.id,
     jobRunId: row.jobRunId,
@@ -53,7 +42,7 @@ export class ExternalApiRecorder implements ExternalApiCallSink, OnModuleDestroy
   constructor(private readonly publisher: JobEventsPublisher) {}
 
   record(call: ExternalApiCallEvent): void {
-    if (this.buffer.length >= MAX_BUFFER) {
+    if (this.buffer.length >= EXTERNAL_API_RECORDER_MAX_BUFFER) {
       this.dropped += 1;
       if (!this.dropping) {
         this.dropping = true;
@@ -63,12 +52,12 @@ export class ExternalApiRecorder implements ExternalApiCallSink, OnModuleDestroy
     }
 
     this.buffer.push(call);
-    if (this.buffer.length >= MAX_BATCH) {
+    if (this.buffer.length >= EXTERNAL_API_RECORDER_MAX_BATCH) {
       void this.flush();
       return;
     }
     if (!this.timer) {
-      this.timer = setTimeout(() => void this.flush(), FLUSH_MS);
+      this.timer = setTimeout(() => void this.flush(), EXTERNAL_API_RECORDER_FLUSH_MS);
       this.timer.unref();
     }
   }
@@ -97,7 +86,7 @@ export class ExternalApiRecorder implements ExternalApiCallSink, OnModuleDestroy
       );
     }
 
-    if (this.buffer.length >= MAX_BATCH) void this.flush();
+    if (this.buffer.length >= EXTERNAL_API_RECORDER_MAX_BATCH) void this.flush();
   }
 
   async onModuleDestroy(): Promise<void> {

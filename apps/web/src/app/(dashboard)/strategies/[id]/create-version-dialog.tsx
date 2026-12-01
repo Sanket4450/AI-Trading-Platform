@@ -1,30 +1,16 @@
 'use client';
 
 import { Plus } from 'lucide-react';
+import { DEFAULT_PARAMETER_SCHEMA } from '@ai-trading/contracts';
 import { apiRequest } from '@/lib/api-browser';
-import { apiErrorMessage } from '@/lib/api-error';
-import { formString } from '@/lib/form';
+import { apiErrorMessage } from '@ai-trading/contracts';
+import { formString } from '@ai-trading/contracts';
 import { useFormMutation } from '@/lib/use-form-mutation';
 import { FormDialog } from '@/components/dashboard/form-dialog';
 import { FormField } from '@/components/dashboard/form-field';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-
-const defaultSchema = JSON.stringify(
-  {
-    type: 'object',
-    additionalProperties: false,
-    required: ['openingRangeStart', 'openingRangeEnd', 'signalTimeframe'],
-    properties: {
-      openingRangeStart: { type: 'string', pattern: '^\\d{2}:\\d{2}$' },
-      openingRangeEnd: { type: 'string', pattern: '^\\d{2}:\\d{2}$' },
-      signalTimeframe: { type: 'string', enum: ['5m'] },
-    },
-  },
-  null,
-  2,
-);
 
 function strategiesPath(strategyId: string, flag: string, value: string): string {
   const path = strategyId ? `/strategies/${strategyId}` : '/strategies';
@@ -88,7 +74,7 @@ export function CreateVersionDialog({ strategyId }: { strategyId: string }) {
         <Textarea
           id="parameterSchema"
           name="parameterSchema"
-          defaultValue={defaultSchema}
+          defaultValue={DEFAULT_PARAMETER_SCHEMA}
           rows={12}
           className="font-mono text-xs leading-5"
           required

@@ -1,8 +1,8 @@
 'use client';
 
 import { apiRequest } from '@/lib/api-browser';
-import { apiErrorMessage } from '@/lib/api-error';
-import { formString } from '@/lib/form';
+import { apiErrorMessage } from '@ai-trading/contracts';
+import { formString } from '@ai-trading/contracts';
 import { useFormMutation } from '@/lib/use-form-mutation';
 
 /** Forms submit one instrument; the API surface is per-instrument by design. */

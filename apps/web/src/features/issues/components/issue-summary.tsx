@@ -1,8 +1,8 @@
-import { formatDateTime } from '@/lib/format';
-import { label } from '@/lib/labels';
+import { formatDateTime } from '@ai-trading/contracts';
+import { label } from '@ai-trading/contracts';
 import { StatusBadge } from '@/components/dashboard/status-badge';
 import { IssueDialog } from './issue-dialog';
-import { issuePreview, issueWindow, type IssueSummaryRow } from '../issue-format';
+import { issuePreview, issueWindow, type IssueSummaryRow } from '@ai-trading/contracts';
 
 /** Compact row used on the overview, instrument detail and coverage-day surfaces. */
 export function IssueSummary({

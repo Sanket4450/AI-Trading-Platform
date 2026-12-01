@@ -2,13 +2,8 @@
 
 import { useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { UnauthorizedError } from './api-error';
-
-export interface FormMutation<Result> {
-  request: () => Promise<Result>;
-  successUrl: (result: Result) => string;
-  errorUrl: (error: unknown) => string;
-}
+import type { FormMutation } from '@ai-trading/contracts';
+import { UnauthorizedError } from '@ai-trading/contracts';
 
 /**
  * Browser replacement for a redirecting server action: performs the request, then navigates to

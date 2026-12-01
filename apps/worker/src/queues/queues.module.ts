@@ -1,6 +1,6 @@
 import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
-import { QUEUES } from './queue.constants.js';
+import { QUEUES } from '@ai-trading/domain';
 
 @Module({
   imports: [

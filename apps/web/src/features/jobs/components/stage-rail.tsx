@@ -1,15 +1,8 @@
-import type { JobStage } from '@/lib/types';
-import { formatClock, formatDuration, formatNumber } from '@/lib/format';
-import { label } from '@/lib/labels';
+import type { JobStage } from '@ai-trading/contracts';
+import { formatClock, formatDuration, formatNumber } from '@ai-trading/contracts';
+import { label } from '@ai-trading/contracts';
+import { STAGE_TONE_CLASSES } from '@ai-trading/contracts';
 import { cn } from '@/lib/utils';
-
-const stageTones: Record<string, string> = {
-  succeeded: 'border-success/40 bg-success-soft text-success',
-  running: 'border-info/50 bg-info-soft text-info',
-  failed: 'border-destructive/50 bg-destructive-soft text-destructive',
-  skipped: 'border-border/70 bg-muted-soft text-muted-foreground',
-  pending: 'border-border/60 bg-background/40 text-muted-foreground',
-};
 
 /** Ordered rail of a job run's fixed stages, including stages not reached yet. */
 export function StageRail({ stages }: { stages: JobStage[] }) {
@@ -24,7 +17,7 @@ export function StageRail({ stages }: { stages: JobStage[] }) {
   return (
     <ol className="flex flex-col gap-2 lg:flex-row">
       {stages.map((stage, index) => {
-        const tone = stageTones[stage.status] ?? stageTones.pending;
+        const tone = STAGE_TONE_CLASSES[stage.status] ?? STAGE_TONE_CLASSES.pending;
         const reached = stage.status !== 'pending';
 
         return (

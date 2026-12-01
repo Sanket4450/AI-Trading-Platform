@@ -1,10 +1,10 @@
 'use client';
 
 import { apiRequest } from '@/lib/api-browser';
-import { apiErrorMessage } from '@/lib/api-error';
-import { formString } from '@/lib/form';
+import { apiErrorMessage } from '@ai-trading/contracts';
+import { formString } from '@ai-trading/contracts';
 import { useFormMutation } from '@/lib/use-form-mutation';
-import type { ConfigurationVersion } from '@/lib/types';
+import type { ConfigurationVersion } from '@ai-trading/contracts';
 
 export function useUpdateSetting() {
   return useFormMutation<void>((formData) => {

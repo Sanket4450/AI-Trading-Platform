@@ -1,8 +1,4 @@
-export interface JsonDiffEntry {
-  path: string;
-  left: unknown;
-  right: unknown;
-}
+import type { JsonDiffEntry } from '@ai-trading/contracts';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

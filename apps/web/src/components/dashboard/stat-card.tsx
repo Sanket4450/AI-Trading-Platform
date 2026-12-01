@@ -1,16 +1,12 @@
 import { Card, CardContent } from '@/components/ui/card';
+import {
+  STAT_GRID_COLUMN_CLASSES,
+  STAT_TONE_CLASSES,
+  type StatGridColumns,
+  type StatTone,
+} from '@ai-trading/contracts';
 import { cn } from '@/lib/utils';
 
-export const statToneClasses = {
-  default: 'text-foreground',
-  success: 'text-success',
-  info: 'text-info',
-  warning: 'text-warning-strong',
-  danger: 'text-destructive',
-  highlight: 'text-highlight',
-} as const;
-
-export type StatTone = keyof typeof statToneClasses;
 
 export function StatCard({
   label,
@@ -32,7 +28,7 @@ export function StatCard({
         <p
           className={cn(
             'mt-1 text-xl font-semibold leading-none tracking-tight',
-            statToneClasses[tone],
+            STAT_TONE_CLASSES[tone],
           )}
         >
           {value}
@@ -47,14 +43,6 @@ export function StatCard({
   );
 }
 
-export const statGridColumnClasses = {
-  2: 'sm:grid-cols-2',
-  3: 'sm:grid-cols-2 xl:grid-cols-3',
-  4: 'sm:grid-cols-2 xl:grid-cols-4',
-  5: 'sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5',
-} as const;
-
-export type StatGridColumns = keyof typeof statGridColumnClasses;
 
 /** Keeps every page's summary row on the same compact rhythm. */
 export function StatGrid({
@@ -67,7 +55,7 @@ export function StatGrid({
   children: React.ReactNode;
 }) {
   return (
-    <div className={cn('grid auto-rows-fr gap-3', statGridColumnClasses[columns], className)}>
+    <div className={cn('grid auto-rows-fr gap-3', STAT_GRID_COLUMN_CLASSES[columns], className)}>
       {children}
     </div>
   );

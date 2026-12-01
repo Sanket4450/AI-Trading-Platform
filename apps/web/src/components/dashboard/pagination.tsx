@@ -1,9 +1,9 @@
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import type { PaginationMeta } from '@/lib/types';
-import { formatNumber } from '@/lib/format';
-import type { RouteSearchParams } from '@/lib/navigation';
-import { paginationHref } from '@/lib/pagination';
+import type { PaginationMeta } from '@ai-trading/contracts';
+import { formatNumber } from '@ai-trading/contracts';
+import type { RouteSearchParams } from '@ai-trading/contracts';
+import { paginationHref } from '@ai-trading/contracts';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 

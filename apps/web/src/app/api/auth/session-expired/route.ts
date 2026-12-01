@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-const SESSION_COOKIE = 'ai_trading_session';
+import { SESSION_COOKIE } from '@ai-trading/contracts';
 
 /**
  * Clears an unusable session cookie before handing the browser to the sign-in page.

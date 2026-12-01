@@ -1,8 +1,8 @@
 import Link from 'next/link';
-import type { ExternalApiCall } from '@/lib/types';
-import { formatDateTime, formatDuration } from '@/lib/format';
-import { label } from '@/lib/labels';
-import { detailHref } from '@/lib/navigation';
+import type { ExternalApiCall } from '@ai-trading/contracts';
+import { formatDateTime, formatDuration } from '@ai-trading/contracts';
+import { label } from '@ai-trading/contracts';
+import { detailHref } from '@ai-trading/contracts';
 import { Badge } from '@/components/ui/badge';
 import {
   Table,
@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/table';
 import { TableActions } from '@/components/dashboard/table-actions';
 import { cn } from '@/lib/utils';
-import { apiOperationLabel, apiOutcomeMeta, apiServiceLabel } from '../api-call-labels';
+import { apiOperationLabel, apiOutcomeMeta, apiServiceLabel } from '@ai-trading/contracts';
 import { ApiCallDialog } from './api-call-dialog';
 
 /**

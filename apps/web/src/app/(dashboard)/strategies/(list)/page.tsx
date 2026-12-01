@@ -1,8 +1,8 @@
 import { apiFetch } from '@/lib/api';
-import type { Paginated, Strategy, StrategySummary } from '@/lib/types';
-import { formatNumber } from '@/lib/format';
-import { label } from '@/lib/labels';
-import { readLimit, readOffset } from '@/lib/pagination';
+import type { Paginated, Strategy, StrategySummary } from '@ai-trading/contracts';
+import { formatNumber } from '@ai-trading/contracts';
+import { label } from '@ai-trading/contracts';
+import { readLimit, readOffset } from '@ai-trading/contracts';
 import { TableCard } from '@/components/dashboard/table-card';
 import { TableSummary } from '@/components/dashboard/table-summary';
 import { StatusBadge } from '@/components/dashboard/status-badge';
@@ -11,7 +11,7 @@ import { SearchFilter, TableFilters } from '@/components/dashboard/table-filters
 import { TableRefreshButton } from '@/components/dashboard/table-actions';
 import { PageSizeSelect } from '@/components/dashboard/page-size-select';
 import { Pagination } from '@/components/dashboard/pagination';
-import { detailHref, originHref } from '@/lib/navigation';
+import { detailHref, originHref } from '@ai-trading/contracts';
 import {
   TableActionLink,
   TableActions,

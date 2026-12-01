@@ -1,8 +1,8 @@
 'use client';
 
 import { PencilLine } from 'lucide-react';
-import type { SystemSetting } from '@/lib/types';
-import { formatSettingKey } from '@/lib/labels';
+import type { SystemSetting } from '@ai-trading/contracts';
+import { formatSettingKey } from '@ai-trading/contracts';
 import { FormDialog } from '@/components/dashboard/form-dialog';
 import { FormField } from '@/components/dashboard/form-field';
 import { Button } from '@/components/ui/button';

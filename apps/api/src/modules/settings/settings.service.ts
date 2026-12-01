@@ -4,7 +4,7 @@ import {
   recordAudit,
   upsertSystemSetting,
 } from '@ai-trading/database';
-import type { RequestMeta } from '../../common/http/request-meta.js';
+import type { RequestMeta } from '@ai-trading/contracts';
 import type { UpdateSettingDto } from './dto/update-setting.dto.js';
 
 @Injectable()

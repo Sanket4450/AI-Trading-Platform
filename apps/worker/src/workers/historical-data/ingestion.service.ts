@@ -52,30 +52,13 @@ import {
   updateJobRun,
   writeCandles,
 } from '@ai-trading/database';
+import { FINALIZE_LOOKBACK_SESSIONS, type ChunkInput } from '@ai-trading/contracts';
 import { JobTrackingService } from '../../observability/job-tracking.service.js';
 import { ExternalApiRecorder } from '../../observability/external-api-recorder.js';
 import { issueKey, recordIssue } from './issue-recorder.js';
 import { QualityService } from './quality.service.js';
 import { RedisRateLimiter } from './rate-limit.service.js';
 import { StaleJobSweeper } from './stale-job.sweeper.js';
-
-interface ChunkInput {
-  jobRunId: string;
-  providerId: string;
-  instrumentId: string;
-  externalKey: string;
-  from: string;
-  to: string;
-  chunkIndex: number;
-  chunkCount: number;
-  mode: 'missing_only' | 'force';
-}
-
-/**
- * Number of trading sessions `historical-finalize` looks back over. It repairs
- * sessions missed while the scheduler was down, not just the newest session.
- */
-const FINALIZE_LOOKBACK_SESSIONS = 10;
 
 @Injectable()
 export class IngestionService {

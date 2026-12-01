@@ -23,6 +23,7 @@
   "dependencies": {
     "@ai-trading/adapters": "workspace:*",
     "@ai-trading/configuration": "workspace:*",
+    "@ai-trading/contracts": "workspace:*",
     "@ai-trading/database": "workspace:*",
     "@ai-trading/domain": "workspace:*",
     "@ai-trading/execution-engine": "workspace:*",

@@ -1,8 +1,9 @@
 import './load-env.js';
 import postgres from 'postgres';
+import { env } from '@ai-trading/configuration';
 import { canonicalJson, ORB_CODE_REF, ORB_PARAMETER_SCHEMA } from '@ai-trading/domain';
 
-const connectionString = process.env.DATABASE_URL;
+const connectionString = env.DATABASE_URL;
 if (!connectionString) {
   throw new Error('DATABASE_URL is required to verify the database');
 }

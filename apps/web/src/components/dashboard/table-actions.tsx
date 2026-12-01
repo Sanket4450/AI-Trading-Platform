@@ -19,21 +19,8 @@ import { SubmitButton } from '@/components/dashboard/submit-button';
 import { TableCell } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
 
-export type TableActionTone = 'view' | 'edit' | 'refresh' | 'destructive' | 'neutral';
-
-const toneClasses: Record<TableActionTone, string> = {
-  view: 'text-info hover:bg-info/10 hover:text-info',
-  edit: 'text-warning-strong hover:bg-warning/10 hover:text-warning-strong',
-  refresh: 'text-success hover:bg-success/10 hover:text-success',
-  destructive: 'text-destructive hover:bg-destructive/10 hover:text-destructive',
-  neutral: 'text-muted-foreground hover:bg-muted hover:text-foreground',
-};
-
-/**
- * Icons are referenced by name, not by component, so server components can choose one
- * without passing a non-serializable value across the client boundary.
- */
-export type TableActionIcon = 'view' | 'edit' | 'delete' | 'cancel' | 'refresh' | 'retry';
+import type { TableActionIcon, TableActionTone } from '@ai-trading/contracts';
+import { TABLE_ACTION_TONE_CLASSES } from '@ai-trading/contracts';
 
 const actionIcons: Record<TableActionIcon, LucideIcon> = {
   view: Eye,
@@ -86,7 +73,7 @@ export function TableActionButton({
         aria-label={label}
         aria-busy={pending}
         disabled={pending || disabled}
-        className={cn('size-7', toneClasses[tone], className)}
+        className={cn('size-7', TABLE_ACTION_TONE_CLASSES[tone], className)}
         {...props}
       >
         {pending ? (
@@ -115,7 +102,7 @@ export function TableActionLink({
 
   return (
     <InfoTooltip content={label}>
-      <Button asChild variant="ghost" size="icon-sm" className={cn('size-7', toneClasses[tone])}>
+      <Button asChild variant="ghost" size="icon-sm" className={cn('size-7', TABLE_ACTION_TONE_CLASSES[tone])}>
         <Link href={href} aria-label={label}>
           <Icon className="size-4" />
         </Link>
@@ -145,7 +132,7 @@ export function TableActionSubmit({
         variant="ghost"
         aria-label={label}
         pendingLabel=""
-        className={cn('size-7', toneClasses[tone], className)}
+        className={cn('size-7', TABLE_ACTION_TONE_CLASSES[tone], className)}
         {...props}
       >
         <Icon className="size-4" />

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { mapUpstoxOrderStatus } from './order-status.js';
-import { parseUpstoxTimestamp } from './timestamp.js';
+import { mapUpstoxOrderStatus } from '@ai-trading/contracts/adapters';
+import { parseUpstoxTimestamp } from '@ai-trading/contracts/adapters';
 
 describe('Upstox payload conventions', () => {
   it('maps every documented order status', () => {

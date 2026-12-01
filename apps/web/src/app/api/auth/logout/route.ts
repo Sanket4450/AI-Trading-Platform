@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
-
-const API_BASE = process.env.API_URL ?? 'http://localhost:8000/api/v1';
-const SESSION_COOKIE = 'ai_trading_session';
+import { env } from '@ai-trading/configuration';
+import { SESSION_COOKIE } from '@ai-trading/contracts';
 
 export async function POST(request: Request) {
   const token = request.headers
@@ -12,7 +11,7 @@ export async function POST(request: Request) {
     ?.split('=')[1];
 
   if (token) {
-    await fetch(`${API_BASE}/auth/logout`, {
+    await fetch(`${env.API_URL}/auth/logout`, {
       method: 'POST',
       headers: { authorization: `Bearer ${token}` },
       cache: 'no-store',

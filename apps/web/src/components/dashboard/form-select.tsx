@@ -8,9 +8,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { SELECT_EMPTY_VALUE } from '@ai-trading/contracts';
 import { cn } from '@/lib/utils';
-
-const EMPTY_VALUE = '__empty__';
 
 export type SelectOption = {
   value: string;
@@ -56,7 +55,7 @@ export function SelectField({
   }, [defaultValue]);
 
   const hasEmptyOption = options.some((option) => option.value === '');
-  const selectValue = value === '' ? (hasEmptyOption ? EMPTY_VALUE : undefined) : value;
+  const selectValue = value === '' ? (hasEmptyOption ? SELECT_EMPTY_VALUE : undefined) : value;
 
   return (
     <>
@@ -64,7 +63,7 @@ export function SelectField({
         value={selectValue}
         disabled={disabled}
         onValueChange={(next) => {
-          const nextValue = next === EMPTY_VALUE ? '' : next;
+          const nextValue = next === SELECT_EMPTY_VALUE ? '' : next;
           setValue(nextValue);
           if (hiddenRef.current) {
             hiddenRef.current.value = nextValue;
@@ -80,8 +79,8 @@ export function SelectField({
         <SelectContent>
           {options.map((option) => (
             <SelectItem
-              key={option.value || EMPTY_VALUE}
-              value={option.value === '' ? EMPTY_VALUE : option.value}
+              key={option.value || SELECT_EMPTY_VALUE}
+              value={option.value === '' ? SELECT_EMPTY_VALUE : option.value}
             >
               {option.label}
             </SelectItem>

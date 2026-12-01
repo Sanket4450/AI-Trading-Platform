@@ -6,41 +6,7 @@ import type {
   RateLimitState,
   RateLimiter,
 } from '@ai-trading/adapters';
-
-const KEYS = {
-  second: 'upstox:budget:second',
-  minute: 'upstox:budget:minute',
-  thirtyMinutes: 'upstox:budget:30m',
-  pause: 'upstox:budget:pause',
-} as const;
-
-const ACQUIRE_SCRIPT = `
-local now = redis.call('TIME')
-local nowMs = tonumber(now[1]) * 1000 + math.floor(tonumber(now[2]) / 1000)
-local paused = redis.call('GET', KEYS[4])
-if paused then
-  return math.max(1, tonumber(paused) - nowMs)
-end
-local windows = {1000, 60000, 1800000}
-local limits = {tonumber(ARGV[1]), tonumber(ARGV[2]), tonumber(ARGV[3])}
-local wait = 0
-for i = 1, 3 do
-  redis.call('ZREMRANGEBYSCORE', KEYS[i], '-inf', nowMs - windows[i])
-  local count = redis.call('ZCARD', KEYS[i])
-  if count >= limits[i] then
-    local oldest = redis.call('ZRANGE', KEYS[i], 0, 0, 'WITHSCORES')
-    local oldestScore = tonumber(oldest[2])
-    local candidate = oldestScore + windows[i] - nowMs
-    if candidate > wait then wait = candidate end
-  end
-end
-if wait > 0 then return wait end
-for i = 1, 3 do
-  redis.call('ZADD', KEYS[i], nowMs, ARGV[4])
-  redis.call('PEXPIRE', KEYS[i], windows[i] + 1000)
-end
-return 0
-`;
+import { RATE_LIMIT_ACQUIRE_SCRIPT, RATE_LIMIT_KEYS } from '@ai-trading/contracts';
 
 /**
  * One Redis-backed budget shared by every worker process. The limiter is
@@ -77,12 +43,12 @@ export class RedisRateLimiter implements RateLimiter, OnModuleDestroy {
     for (;;) {
       const member = `${Date.now()}:${Math.random().toString(36).slice(2)}`;
       const result = await this.redis.eval(
-        ACQUIRE_SCRIPT,
+        RATE_LIMIT_ACQUIRE_SCRIPT,
         4,
-        KEYS.second,
-        KEYS.minute,
-        KEYS.thirtyMinutes,
-        KEYS.pause,
+        RATE_LIMIT_KEYS.second,
+        RATE_LIMIT_KEYS.minute,
+        RATE_LIMIT_KEYS.thirtyMinutes,
+        RATE_LIMIT_KEYS.pause,
         String(this.config.perSecond),
         String(this.config.perMinute),
         String(this.config.per30Minutes),
@@ -98,7 +64,7 @@ export class RedisRateLimiter implements RateLimiter, OnModuleDestroy {
   async pause(milliseconds: number): Promise<void> {
     if (this.redis.status === 'wait') await this.redis.connect();
     await this.redis.set(
-      KEYS.pause,
+      RATE_LIMIT_KEYS.pause,
       String(Date.now() + milliseconds),
       'PX',
       milliseconds,
@@ -108,10 +74,10 @@ export class RedisRateLimiter implements RateLimiter, OnModuleDestroy {
   async state(): Promise<RateLimitState> {
     if (this.redis.status === 'wait') await this.redis.connect();
     const [second, minute, thirty, pause] = await Promise.all([
-      this.redis.zcard(KEYS.second),
-      this.redis.zcard(KEYS.minute),
-      this.redis.zcard(KEYS.thirtyMinutes),
-      this.redis.pttl(KEYS.pause),
+      this.redis.zcard(RATE_LIMIT_KEYS.second),
+      this.redis.zcard(RATE_LIMIT_KEYS.minute),
+      this.redis.zcard(RATE_LIMIT_KEYS.thirtyMinutes),
+      this.redis.pttl(RATE_LIMIT_KEYS.pause),
     ]);
     return {
       pausedUntil: pause > 0 ? Date.now() + pause : null,

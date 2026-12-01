@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
+import type { OrbParameters, RiskParameters, StrategyInstrument } from '@ai-trading/domain';
 import { db } from '../client.js';
 import {
   accounts,
@@ -986,4 +987,13 @@ export async function cancelEvaluationRunByJobRunId(jobRunId: string) {
     )
     .returning();
   return row ?? null;
+}
+
+/** Inputs pinned for one evaluation run. */
+export interface EvaluationRunContext {
+  run: NonNullable<Awaited<ReturnType<typeof getEvaluationRun>>>;
+  parameters: OrbParameters;
+  risk: RiskParameters;
+  instruments: StrategyInstrument[];
+  indexInstrument: StrategyInstrument;
 }

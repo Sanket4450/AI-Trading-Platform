@@ -1,7 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { upstreamUrl } from '@/lib/api-proxy-target';
-
-const SESSION_COOKIE = 'ai_trading_session';
+import { SESSION_COOKIE, upstreamUrl } from '@ai-trading/contracts';
+import { env } from '@ai-trading/configuration';
 
 /**
  * BFF proxy for browser-initiated API calls. The session token stays in the HttpOnly cookie and
@@ -13,7 +12,7 @@ async function forward(
 ): Promise<Response> {
   const { path } = await context.params;
   const { search } = new URL(request.url);
-  const target = upstreamUrl(path, search);
+  const target = upstreamUrl(path, search, env.API_URL);
   if (!target) {
     return NextResponse.json({ message: 'Invalid API path' }, { status: 400 });
   }

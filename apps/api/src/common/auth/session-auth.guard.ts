@@ -6,14 +6,8 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { AuthService } from '../../modules/auth/auth.service.js';
-import { IS_PUBLIC_KEY, SESSION_COOKIE } from './auth.constants.js';
-
-interface RequestWithSession {
-  cookies?: Record<string, string | undefined>;
-  headers: Record<string, string | string[] | undefined>;
-  user?: unknown;
-  session?: unknown;
-}
+import { IS_PUBLIC_KEY, SESSION_COOKIE } from '@ai-trading/contracts';
+import type { RequestWithSession } from '@ai-trading/contracts/api';
 
 @Injectable()
 export class SessionAuthGuard implements CanActivate {

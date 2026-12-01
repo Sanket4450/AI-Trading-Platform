@@ -2,24 +2,9 @@
 
 import { useEffect } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
+import { TOAST_FLAGS, TOAST_SUCCESS_FLAGS } from '@ai-trading/contracts';
 import { toast } from 'sonner';
 
-const successFlags: Record<string, string> = {
-  created: 'Configuration version created.',
-  bound: 'Binding saved.',
-  saved: 'Setting saved and audited.',
-  queued:
-    'Request queued. It moves through Queued, Fetching and Verifying before its status settles.',
-  cancelled: 'Cancellation recorded. The in-flight chunk finishes cleanly.',
-  recomputed: 'Status recompute queued.',
-  ack: 'Quality issue updated and audited.',
-  versionCreated: 'Strategy draft version created.',
-  credentialSaved: 'Credential encrypted and stored.',
-  evaluationCreated: 'Evaluation queued. The run detail tracks its progress.',
-  evaluationCancelled: 'Evaluation cancelled. Completed days remain readable.',
-};
-
-const toastFlags = ['error', ...Object.keys(successFlags)] as const;
 
 export function ActionToast() {
   const searchParams = useSearchParams();
@@ -27,7 +12,7 @@ export function ActionToast() {
 
   useEffect(() => {
     const error = searchParams.get('error');
-    const successes = Object.entries(successFlags)
+    const successes = Object.entries(TOAST_SUCCESS_FLAGS)
       .filter(([flag]) => searchParams.has(flag))
       .map(([, message]) => message);
 
@@ -40,7 +25,7 @@ export function ActionToast() {
     if (!error && successes.length === 0) return;
 
     const next = new URLSearchParams(searchParams.toString());
-    for (const flag of toastFlags) next.delete(flag);
+    for (const flag of TOAST_FLAGS) next.delete(flag);
     const query = next.toString();
     window.history.replaceState(null, '', query ? `${pathname}?${query}` : pathname);
   }, [searchParams, pathname]);

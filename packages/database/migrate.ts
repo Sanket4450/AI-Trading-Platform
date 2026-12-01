@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { env } from '@ai-trading/configuration';
 import postgres from 'postgres';
 
 const migrationsDir = path.join(import.meta.dirname, 'migrations');
@@ -66,7 +67,7 @@ export async function runMigrations(connectionString: string): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  const connectionString = process.env.DATABASE_URL;
+  const connectionString = env.DATABASE_URL;
   if (!connectionString) {
     throw new Error('DATABASE_URL is required to run migrations');
   }

@@ -3,6 +3,7 @@
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTransition } from 'react';
 import { PAGINATION_LIMIT_OPTIONS } from '@ai-trading/domain';
+import { PAGINATION_KEYS } from '@ai-trading/contracts';
 import {
   Select,
   SelectContent,
@@ -11,8 +12,6 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 
-const PAGINATION_KEYS = ['offset', 'after', 'before'];
-
 /** Page-size control. Changing it resets pagination but keeps every filter. */
 export function PageSizeSelect({
   value,
@@ -20,7 +19,7 @@ export function PageSizeSelect({
 }: {
   value: number;
   /** Paginator params owned by this list, cleared when the size changes. */
-  resetKeys?: string[];
+  resetKeys?: readonly string[];
 }) {
   const router = useRouter();
   const pathname = usePathname();

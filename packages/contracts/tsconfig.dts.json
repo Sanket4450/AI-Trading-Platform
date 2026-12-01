@@ -1,0 +1,27 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "emitDeclarationOnly": true,
+    "declarationMap": true,
+    "outDir": "dist",
+    "rootDir": "."
+  },
+  "include": [
+    "index.ts",
+    "domain/index.ts",
+    "domain/hashing.utils.ts",
+    "market-data/index.ts",
+    "trading-engine/index.ts",
+    "observability/index.ts",
+    "adapters/index.ts",
+    "strategies/index.ts",
+    "configuration/index.ts",
+    "api/index.ts",
+    "worker/index.ts"
+  ],
+  "exclude": [
+    "dist",
+    "node_modules"
+  ]
+}

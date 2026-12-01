@@ -3,7 +3,6 @@ import type { Bar } from '@ai-trading/domain';
 import {
   resolveOrbParameters,
   type OrbParameters,
-  type RiskParameters,
   type StrategyEvaluation,
   type StrategyInstrument,
   type StrategyResultDiagnostics,
@@ -44,27 +43,10 @@ import {
   type EvaluationDaySignalInput,
   type ProviderOmissionRow,
 } from '@ai-trading/database';
+import { EMA_LOOKBACK_SESSIONS } from '@ai-trading/contracts';
 import { JobTrackingService } from '../../observability/job-tracking.service.js';
-
-const EMA_LOOKBACK_SESSIONS = 6;
-interface RunContext {
-  run: NonNullable<Awaited<ReturnType<typeof getEvaluationRun>>>;
-  parameters: OrbParameters;
-  risk: RiskParameters;
-  instruments: StrategyInstrument[];
-  indexInstrument: StrategyInstrument;
-}
-
-interface PreflightSkip {
-  instrumentId: string;
-  reason: string;
-  coverage: {
-    expectedBars: number | null;
-    storedBars: number | null;
-    indexExpectedBars: number | null;
-    indexStoredBars: number | null;
-  };
-}
+import type { PreflightSkip } from '@ai-trading/contracts/worker';
+import type { EvaluationRunContext as RunContext } from '@ai-trading/database';
 
 function toNumber(value: string | number): number {
   return typeof value === 'number' ? value : Number(value);

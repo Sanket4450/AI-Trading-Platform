@@ -1,11 +1,11 @@
-import type { Bar, VolumeSlotSample } from '@ai-trading/domain';
-import { ORB_PARAMETER_DEFAULTS } from '@ai-trading/domain';
-import type { StrategySessionContext } from '@ai-trading/trading-engine';
+import type { Bar, VolumeSlotSample } from '@ai-trading/contracts/domain';
+import { ORB_PARAMETER_DEFAULTS } from '@ai-trading/contracts/domain';
+import type { StrategySessionContext } from '@ai-trading/contracts/trading-engine';
 import {
   addMinutes,
   istInstant,
   istTime,
-} from '@ai-trading/trading-engine';
+} from '@ai-trading/contracts/trading-engine';
 
 export const TEST_DATE = '2026-01-05';
 const PRIOR_INDEX_DATES = ['2026-01-01', '2026-01-02', '2026-01-03'];

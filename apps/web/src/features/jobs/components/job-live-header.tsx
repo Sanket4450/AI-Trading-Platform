@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { label } from '@/lib/labels';
-import type { BackLink } from '@/lib/navigation';
+import { label } from '@ai-trading/contracts';
+import type { BackLink } from '@ai-trading/contracts';
 import { connectJobs } from '@/lib/realtime';
 import { DetailHeader } from '@/components/dashboard/detail-header';
 import { StatusBadge } from '@/components/dashboard/status-badge';

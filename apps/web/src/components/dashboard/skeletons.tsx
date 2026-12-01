@@ -8,20 +8,13 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { statGridColumnClasses, type StatGridColumns } from '@/components/dashboard/stat-card';
 import { cn } from '@/lib/utils';
 
-export interface SkeletonColumn {
-  /** Width class for the header label. */
-  header?: string;
-  /** Width class for the first body line. */
-  width?: string;
-  /** Width class for the second body line. */
-  secondaryWidth?: string;
-  lines?: number;
-  badge?: boolean;
-  actions?: boolean;
-}
+import {
+  STAT_GRID_COLUMN_CLASSES,
+  type SkeletonColumn,
+  type StatGridColumns,
+} from '@ai-trading/contracts';
 
 /** Stat card placeholder with the same label/value/hint rhythm as StatCard. */
 export function StatCardSkeleton() {
@@ -44,7 +37,7 @@ export function StatGridSkeleton({
   columns?: StatGridColumns;
 }) {
   return (
-    <div className={cn('grid auto-rows-fr gap-3', statGridColumnClasses[columns])}>
+    <div className={cn('grid auto-rows-fr gap-3', STAT_GRID_COLUMN_CLASSES[columns])}>
       {Array.from({ length: count }).map((_, index) => (
         <StatCardSkeleton key={index} />
       ))}

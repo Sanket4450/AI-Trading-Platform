@@ -6,17 +6,8 @@ import {
   listQueuedJobsOlderThan,
   resolveAbandonedQueuedJob,
 } from '@ai-trading/database';
-import { abandonedQueuedJobStatus } from './queued-job-state.js';
-
-export interface RecoveredQueuedJob {
-  id: string;
-  jobName: string;
-  instrumentId: string | null;
-  createdAt: Date;
-  status: 'succeeded' | 'failed';
-  /** BullMQ state at sweep time; `missing` when the queue held no entry for the run. */
-  queueState: string;
-}
+import type { RecoveredQueuedJob } from '@ai-trading/contracts';
+import { abandonedQueuedJobStatus } from '@ai-trading/contracts';
 
 /**
  * Recovers ledger rows stuck at `queued`. Runs from `ingestion-reconcile`: a row is only closed

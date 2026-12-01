@@ -1,17 +1,15 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import type { JobRun } from '@/lib/types';
-import { formatDateTime } from '@/lib/format';
-import { label } from '@/lib/labels';
-import { detailHref } from '@/lib/navigation';
+import type { JobRun } from '@ai-trading/contracts';
+import { formatDateTime, TERMINAL_JOB_STATUSES } from '@ai-trading/contracts';
+import { label } from '@ai-trading/contracts';
+import { detailHref } from '@ai-trading/contracts';
 import { connectJobs } from '@/lib/realtime';
 import { SectionCard } from '@/components/dashboard/section-card';
 import { StatusBadge } from '@/components/dashboard/status-badge';
 import { TableActionLink, TableActions } from '@/components/dashboard/table-actions';
-import { progressFromEvent } from '../progress';
-
-const TERMINAL = new Set(['succeeded', 'failed', 'partially_failed', 'cancelled']);
+import { progressFromEvent } from '@ai-trading/contracts';
 
 /** Latest fetch/backfill run for one instrument, patched live from the job stream. */
 export function InstrumentJobProgress({
@@ -72,7 +70,7 @@ export function InstrumentJobProgress({
     );
   }
 
-  const active = !TERMINAL.has(job.status);
+  const active = !TERMINAL_JOB_STATUSES.has(job.status);
   const progress = job.progress;
 
   return (

@@ -1,6 +1,7 @@
 import { apiFetch } from '@/lib/api';
-import type { JobListResponse, JobStats } from '@/lib/types';
-import { formatNumber, formatDuration } from '@/lib/format';
+import type { JobListResponse, JobStats, JobsListSearchParams } from '@ai-trading/contracts';
+import { JOB_STATUS_OPTIONS } from '@ai-trading/contracts';
+import { formatNumber, formatDuration } from '@ai-trading/contracts';
 import { TableCard } from '@/components/dashboard/table-card';
 import { TableSummary } from '@/components/dashboard/table-summary';
 import { EmptyState } from '@/components/dashboard/empty-state';
@@ -12,29 +13,14 @@ import {
 import { TableRefreshButton } from '@/components/dashboard/table-actions';
 import { PageSizeSelect } from '@/components/dashboard/page-size-select';
 import { Pagination } from '@/components/dashboard/pagination';
-import { originHref } from '@/lib/navigation';
-import { readCursorValue, readLimit } from '@/lib/pagination';
+import { originHref } from '@ai-trading/contracts';
+import { readCursorValue, readLimit } from '@ai-trading/contracts';
 import { JobsLive } from '@/features/jobs/components/jobs-live';
-
-const STATUS_OPTIONS = [
-  { value: 'queued', label: 'Queued' },
-  { value: 'running', label: 'Running' },
-  { value: 'succeeded', label: 'Succeeded' },
-  { value: 'failed', label: 'Failed' },
-  { value: 'partially_failed', label: 'Partially failed' },
-  { value: 'cancelled', label: 'Cancelled' },
-] as const;
 
 export default async function JobsPage({
   searchParams,
 }: {
-  searchParams: Promise<{
-    status?: string | string[];
-    search?: string;
-    limit?: string | string[];
-    after?: string | string[];
-    before?: string | string[];
-  }>;
+  searchParams: JobsListSearchParams;
 }) {
   const params = await searchParams;
   const from = originHref('/jobs', params);
@@ -107,7 +93,7 @@ export default async function JobsPage({
               id="status"
               name="status"
               defaultValue={statuses}
-              options={STATUS_OPTIONS}
+              options={JOB_STATUS_OPTIONS}
               placeholder="All statuses"
             />
           </TableFilters>

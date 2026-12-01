@@ -1,7 +1,7 @@
 import { apiFetch } from '@/lib/api';
-import type { Account, AccountSummary, Paginated } from '@/lib/types';
-import { formatDateTime, formatNumber } from '@/lib/format';
-import { readLimit, readOffset } from '@/lib/pagination';
+import type { Account, AccountSummary, Paginated } from '@ai-trading/contracts';
+import { formatDateTime, formatNumber } from '@ai-trading/contracts';
+import { readLimit, readOffset } from '@ai-trading/contracts';
 import { TableCard } from '@/components/dashboard/table-card';
 import { TableSummary } from '@/components/dashboard/table-summary';
 import { StatusBadge } from '@/components/dashboard/status-badge';
@@ -10,7 +10,7 @@ import { SearchFilter, TableFilters } from '@/components/dashboard/table-filters
 import { TableRefreshButton } from '@/components/dashboard/table-actions';
 import { PageSizeSelect } from '@/components/dashboard/page-size-select';
 import { Pagination } from '@/components/dashboard/pagination';
-import { detailHref, originHref } from '@/lib/navigation';
+import { detailHref, originHref } from '@ai-trading/contracts';
 import {
   TableActionLink,
   TableActions,

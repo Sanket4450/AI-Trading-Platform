@@ -1,4 +1,9 @@
-import type { Paginated } from '@ai-trading/domain';
+import type {
+  BackwardPageInput,
+  CursorPageInput,
+  Paginated,
+  TimelinePageInput,
+} from '@ai-trading/contracts';
 import { makeCursor } from './cursor.js';
 
 export function offsetPage<T>(
@@ -19,18 +24,6 @@ export function offsetPage<T>(
       offset,
     },
   };
-}
-
-interface CursorPageInput<T> {
-  items: T[];
-  total: number;
-  limit: number;
-  hasExtra: boolean;
-  fingerprint: string;
-  keyOf: (item: T) => string;
-  idOf: (item: T) => string;
-  /** True when the request supplied `after`; the first row then has a newer neighbour. */
-  hadAfter: boolean;
 }
 
 /** Newest-first page: `nextCursor` walks older, `prevCursor` walks newer. */
@@ -58,17 +51,6 @@ export function forwardPage<T>(input: CursorPageInput<T>): Paginated<T> {
       offset: null,
     },
   };
-}
-
-interface BackwardPageInput<T> {
-  /** Rows already re-ordered newest first. */
-  items: T[];
-  total: number;
-  limit: number;
-  hasExtra: boolean;
-  fingerprint: string;
-  keyOf: (item: T) => string;
-  idOf: (item: T) => string;
 }
 
 /**
@@ -101,15 +83,7 @@ export function backwardPage<T>(input: BackwardPageInput<T>): Paginated<T> {
 }
 
 /** Chronological feed: only the older direction is paginated. */
-export function olderPage<T>(input: {
-  items: T[];
-  total: number;
-  limit: number;
-  hasExtra: boolean;
-  fingerprint: string;
-  keyOf: (item: T) => string;
-  idOf: (item: T) => string;
-}): Paginated<T> {
+export function olderPage<T>(input: TimelinePageInput<T>): Paginated<T> {
   const first = input.items[0];
   const nextCursor =
     input.hasExtra && first

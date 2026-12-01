@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
-import type { BackLink } from '@/lib/navigation';
+import type { BackLink } from '@ai-trading/contracts';
 import { cn } from '@/lib/utils';
 
 /**

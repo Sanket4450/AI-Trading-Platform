@@ -1,22 +1,6 @@
 import type { ConfigService } from '@nestjs/config';
 import { apiOperationDefinition, readExternalApiScope, renderApiUrl } from '@ai-trading/domain';
-
-/** Row shape every call query returns; the projection below is shared by both call endpoints. */
-export interface ApiCallRow {
-  id: number;
-  jobRunId: string | null;
-  jobName: string | null;
-  instrumentId: string | null;
-  instrumentSymbol: string | null;
-  startedAt: Date;
-  latencyMs: number;
-  service: string;
-  operation: string;
-  requestScope: unknown;
-  statusCode: number | null;
-  outcome: string;
-  errorBody: string | null;
-}
+import type { ApiCallRow } from '@ai-trading/contracts';
 
 /**
  * Projects a stored call into the API shape. Method and URL come from the catalogue so the

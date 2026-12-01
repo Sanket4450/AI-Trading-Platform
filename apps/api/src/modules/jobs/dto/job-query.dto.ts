@@ -1,16 +1,8 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsArray, IsIn, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import { JOB_STATUSES } from '@ai-trading/domain';
 import { CursorQueryDto } from '../../../common/pagination/pagination.dto.js';
-
-export const JOB_STATUSES = [
-  'queued',
-  'running',
-  'succeeded',
-  'failed',
-  'partially_failed',
-  'cancelled',
-] as const;
 
 export class JobQueryDto extends CursorQueryDto {
   @ApiPropertyOptional({

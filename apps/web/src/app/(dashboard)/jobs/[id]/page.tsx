@@ -1,21 +1,16 @@
 import { apiFetch } from '@/lib/api';
-import type { ExternalApiCallPage, JobDetail } from '@/lib/types';
-import { label } from '@/lib/labels';
-import { backLinkFor } from '@/lib/navigation';
-import { readCursorValue, readLimit } from '@/lib/pagination';
+import type {
+  ExternalApiCallPage,
+  JobDetail,
+  JobDetailSearchParams,
+} from '@ai-trading/contracts';
+import { label } from '@ai-trading/contracts';
+import { backLinkFor } from '@ai-trading/contracts';
+import { readCursorValue, readLimit } from '@ai-trading/contracts';
 import { PageMeta } from '@/components/shell/page-meta';
 import { SectionCard } from '@/components/dashboard/section-card';
 import { JobLiveHeader } from '@/features/jobs/components/job-live-header';
 import { JobLiveDetail } from '@/features/jobs/components/job-live-detail';
-
-type JobDetailSearchParams = Promise<{
-  from?: string | string[];
-  service?: string | string[];
-  outcome?: string | string[];
-  limit?: string | string[];
-  after?: string | string[];
-  before?: string | string[];
-}>;
 
 function readList(value: string | string[] | undefined): string[] {
   if (!value) return [];

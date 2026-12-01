@@ -15,6 +15,21 @@ Current release is **R3**: strategy registry and opening-range-breakout research
   behavior, contracts, schema, security or operator-visible output.
 - Emit `Ambiguities: <list|none>` / `Action: proceeding|asking user` before implementation.
 
+### Contracts ownership (non-negotiable)
+
+- **Every type/interface, constant/object and pure utility function MUST be defined in
+  `packages/contracts`**, in the context-related namespace file
+  (`<namespace>/<module>.types.ts`, `<namespace>/<module>.constants.ts` or
+  `<namespace>/<module>.utils.ts`). If that context file does not exist, create it and export it
+  from the namespace `index.ts`.
+- Never declare these in a component, service, controller, route handler, worker processor, hook or
+  package `index.ts`. The framework/data-access exceptions in
+  [Constants, types and utilities](#constants-types-and-utilities) are the only permitted inline
+  declarations.
+- Before writing code, search `packages/contracts` for an existing module and extend it instead of
+  duplicating. After writing code, run `pnpm lint`: `scripts/check-contracts.mjs` fails if any
+  `*.types.ts`, `*.constants.ts` or `*.utils.ts` exists outside `packages/contracts`.
+
 ### The user owns Git
 
 - Never run `git add`, `git commit`, `git commit --amend`, `git rebase`, `git reset` or `git push`
@@ -22,8 +37,12 @@ Current release is **R3**: strategy registry and opening-range-breakout research
 
 ### On task completion
 
-- **Always run `pnpm lint` before reporting done** (it also runs the architecture boundary check).
-  For a narrow change, the owning project's lint target is enough.
+- **Always run `pnpm lint` before reporting done** (it also runs the architecture boundary check
+  and the contracts ownership check). For a narrow change, the owning project's lint target is
+  enough only if no type, constant or utility moved.
+- If you added, moved or removed any type, constant or pure utility, confirm the final line
+  `Contracts ownership OK ...` appears. A failure means the declaration must move into
+  `packages/contracts` before the task is complete.
 - **Do not run `pnpm build` on completion.** Run it only when the user explicitly asks, or when you
   are diagnosing a build-specific failure.
 
@@ -39,6 +58,85 @@ Current release is **R3**: strategy registry and opening-range-breakout research
 - Prefer clear names and small functions. Comment only the module/function objective or a
   non-obvious invariant, usually one or two lines. Do not narrate code or restate types.
 
+### Constants, types and utilities
+
+- **`packages/contracts` is the single home for every constant, interface/type and pure utility in
+  the workspace.** No other app or package may add a `.types.ts`, `.constants.ts` or `.utils.ts`
+  file. If a name is needed by one app or one package, it still belongs in `contracts`; packages are
+  public facades over it. `scripts/check-contracts.mjs` enforces this on every `pnpm lint`.
+- Contracts is namespaced by logical module and by owning package:
+  `packages/contracts/domain`, `market-data`, `trading-engine`, `adapters`, `observability`,
+  `strategies`, `configuration`, plus the app-facing modules (`auth`, `jobs`, `issues`, `ui`, ...),
+  `api` and `worker`. Each namespace has an `index.ts` barrel and is exposed as a package subpath
+  (for example `@ai-trading/contracts/domain`, `@ai-trading/contracts/market-data`).
+- **Context lookup procedure (do this before writing code):**
+  1. Find the logical context: `domain`, `market-data`, `trading-engine`, `adapters`,
+     `observability`, `strategies`, `configuration`, `api`, `worker`, or an app-facing module such
+     as `auth`, `jobs`, `issues`, `coverage`, `settings`, `ui`.
+  2. Search `packages/contracts/<context>/` for an existing `*.types.ts`, `*.constants.ts` or
+     `*.utils.ts` that fits. Extend that file; do not create a near-duplicate.
+  3. If the context namespace does not exist, create `packages/contracts/<context>/index.ts` and
+     its module files. If the context exists but the module file does not, create
+     `<context>/<module>.types.ts|constants.ts|utils.ts`.
+  4. Export the new symbols from the context `index.ts`. Add the subpath to
+     `packages/contracts/package.json` only for a new package namespace, and add the entry to the
+     contracts build/tsconfig lists.
+  5. Import from `@ai-trading/contracts/<context>` (or the root barrel for cross-context modules);
+     never re-declare the symbol in the consuming app or package.
+- **Dependency direction:** everything depends on `contracts`; `contracts` depends on no internal
+  package. A package's `index.ts` re-exports its contracts namespace so existing imports keep
+  working, while the package keeps only implementation (classes, processors, clients, evaluators,
+  repositories, bootstrap code).
+- Group related declarations instead of creating one file per symbol. Use the module name in the
+  file name (`jobs.types.ts`, `jobs.constants.ts`, `jobs.utils.ts`) and merge small modules.
+- Pure helpers move to a `.utils.ts` in the owning contracts namespace. If a helper needs a
+  framework (Nest exception classes, Express request, React state), keep the helper beside that
+  framework code and move only the data shapes it uses. Do not create a `.utils.ts` outside
+  `contracts` even for a framework helper; leave the helper in its framework module instead.
+
+**Allowed inline declarations (framework/data-access boundaries):**
+
+- Nest DTO classes with class-validator/Swagger decorators, decorators themselves and controller
+  route metadata stay in `apps/api`.
+- React prop interfaces, component-local state/context types, and generated shadcn primitives in
+  `apps/web/src/components/ui` keep their local declarations.
+- Next.js `metadata`, route exports and `next.config.ts` stay in `apps/web`.
+- API pagination cursor/page helpers that throw Nest `BadRequestException`, `request-meta` and
+  `list-param`-style request parsing stay in `apps/api`.
+- Drizzle table/index/relation definitions stay in `packages/database/schema`. Data-access
+  repository files keep their row-shape interfaces and SQL column maps beside the queries that use
+  them. CLI scripts (`seed`, `verify`, `migrate`) keep their option shapes and fixture constants.
+- Test fixtures and test-only constants stay in `*.spec.ts`/`*.test.ts`/`fixtures`.
+- `packages/configuration/env.ts` remains the runtime `env` object and startup guards;
+  its schema, types and `validateEnv` live in `@ai-trading/contracts/configuration`.
+- `NEXT_PUBLIC_SOCKET_URL` is read directly in `apps/web/src/lib/realtime.ts` because Next only
+  inlines public env vars referenced in app source. Build tooling (`drizzle.config.ts`) and CI
+  config may read `process.env` before the env module is available.
+
+### Environment variables
+
+- `packages/configuration/env.ts` exports the single `env` object. Read `env.DATABASE_URL`,
+  `env.WEB_URL`, etc.; do not read `process.env` in app or package runtime code.
+- `env` resolves each key lazily through `envSchema`, so importing a package never validates the
+  full environment and tests can set a variable before first use. Add a new variable to
+  `@ai-trading/contracts/configuration` (schema + default) and use it through `env`;
+  `NEXT_PUBLIC_*` is the documented exception above.
+- Nest `ConfigService` remains the injection seam for services that already use it; new code reads
+  the `env` object. Do not introduce a second ad-hoc env object.
+
+### Where new code goes
+
+| You are adding | Put it in |
+| --- | --- |
+| Shared type/interface | `packages/contracts/<namespace>/<module>.types.ts` |
+| Shared constant/label/option map | `packages/contracts/<namespace>/<module>.constants.ts` |
+| Shared pure helper | `packages/contracts/<namespace>/<module>.utils.ts` |
+| New logical context with no contracts folder | create `packages/contracts/<context>/index.ts` + module files, then add the subpath export/build entry |
+| Package implementation | the owning package, importing its contracts namespace |
+| App-only row/request alias | `packages/contracts/<api|worker>` or the data-access module |
+| Framework-bound prop/DTO/decorator | beside the component/controller using it |
+| New env variable | `packages/contracts/configuration/env.constants.ts`, read via `env` |
+
 ### Keep Swagger in sync
 
 - Every new or changed endpoint must update Swagger in the same change: request DTOs get
@@ -51,12 +149,13 @@ Current release is **R3**: strategy registry and opening-range-breakout research
 
 ## Repo shape
 
-- **16 Nx projects**: 3 apps (`web`, `api`, `worker`), 12 `packages/*`, and `tests`.
+- **17 Nx projects**: 3 apps (`web`, `api`, `worker`), 13 `packages/*`, and `tests`.
 - `apps/web` is the only browser surface and talks to the API over HTTP; it never touches the DB.
 - `apps/api` validates commands and coordinates workflows; `apps/worker` runs ingestion, backfills,
   maintenance and scheduled jobs.
 - `packages/database` owns the Drizzle schema, migrations, repositories, seed and verify.
-  `packages/configuration` owns env validation and the `TRADING_MODE` startup guard.
+  `packages/configuration` owns the `env` object, validation and the `TRADING_MODE` startup guard.
+  `packages/contracts` owns cross-app constants, types and pure utilities.
 - One Git repo at the root. Do not add nested `.gitignore` files or run `git init` in subfolders;
   line endings are LF via the root `.gitattributes`.
 

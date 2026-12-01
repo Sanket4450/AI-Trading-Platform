@@ -1,10 +1,10 @@
 import { apiFetch } from '@/lib/api';
-import type { CoverageRow, Paginated, SystemIssue } from '@/lib/types';
+import type { CoverageDayDetail, Paginated, SystemIssue } from '@ai-trading/contracts';
 import { PAGINATION_DEFAULT_LIMIT } from '@ai-trading/domain';
-import { readOffset } from '@/lib/pagination';
-import { formatNumber } from '@/lib/format';
-import { label } from '@/lib/labels';
-import { backLinkFor, detailHref } from '@/lib/navigation';
+import { readOffset } from '@ai-trading/contracts';
+import { formatNumber } from '@ai-trading/contracts';
+import { label } from '@ai-trading/contracts';
+import { backLinkFor, detailHref } from '@ai-trading/contracts';
 import { PageMeta } from '@/components/shell/page-meta';
 import { StatCard, StatGrid } from '@/components/dashboard/stat-card';
 import { SectionCard } from '@/components/dashboard/section-card';
@@ -12,12 +12,6 @@ import { DetailHeader } from '@/components/dashboard/detail-header';
 import { StatusBadge } from '@/components/dashboard/status-badge';
 import { IssueList } from '@/features/issues/components/issue-list';
 import { Pagination } from '@/components/dashboard/pagination';
-
-interface DayDetail {
-  instrument: { id: string; symbol: string; name: string; segment?: string; tickSize: string } | null;
-  coverage: CoverageRow | null;
-  issues: SystemIssue[];
-}
 
 export default async function InstrumentCoverageDayPage({
   params,
@@ -32,7 +26,7 @@ export default async function InstrumentCoverageDayPage({
   const back = backLinkFor(fromParam, `/instruments/${id}`);
   const issuesOffset = readOffset(queryParams.issuesOffset);
   const [detail, issues] = await Promise.all([
-    apiFetch<DayDetail>(`/instruments/${id}/coverage/${date}`),
+    apiFetch<CoverageDayDetail>(`/instruments/${id}/coverage/${date}`),
     apiFetch<Paginated<SystemIssue>>(
       `/instruments/${id}/coverage/${date}/issues?limit=${PAGINATION_DEFAULT_LIMIT}&offset=${issuesOffset}`,
     ),

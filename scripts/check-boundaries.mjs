@@ -44,19 +44,20 @@ for (const [source, dependenciesForSource] of Object.entries(dependencies)) {
 
 // Explicit package-level dependency contracts from the architecture context.
 const allowedDependencies = new Map([
-  ['web', new Set(['domain', 'configuration'])],
-  ['domain', new Set()],
-  ['trading-engine', new Set(['domain'])],
-  ['strategies', new Set(['domain', 'trading-engine'])],
+  ['web', new Set(['domain', 'configuration', 'contracts'])],
+  ['contracts', new Set(['domain'])],
+  ['domain', new Set(['contracts'])],
+  ['trading-engine', new Set(['contracts'])],
+  ['strategies', new Set(['contracts'])],
   ['risk-engine', new Set(['domain'])],
   ['execution-engine', new Set(['domain'])],
   ['backtesting', new Set(['domain', 'trading-engine', 'risk-engine', 'execution-engine'])],
-  ['market-data', new Set(['domain'])],
-  ['adapters', new Set(['domain', 'market-data', 'execution-engine'])],
-  ['database', new Set(['domain'])],
-  ['configuration', new Set(['domain'])],
+  ['market-data', new Set(['contracts'])],
+  ['adapters', new Set(['domain', 'market-data', 'execution-engine', 'contracts'])],
+  ['database', new Set(['configuration', 'domain'])],
+  ['configuration', new Set(['domain', 'contracts'])],
   ['notifications', new Set(['domain'])],
-  ['observability', new Set()],
+  ['observability', new Set(['contracts'])],
 ]);
 
 for (const [project, allowed] of allowedDependencies) {

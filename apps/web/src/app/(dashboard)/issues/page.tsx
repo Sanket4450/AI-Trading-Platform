@@ -1,10 +1,16 @@
 import { apiFetch } from '@/lib/api';
-import type { IssueSummary, Paginated, SystemIssue } from '@/lib/types';
-import { formatDateTime, formatNumber } from '@/lib/format';
-import { label } from '@/lib/labels';
-import { originHref } from '@/lib/navigation';
-import { readCursorValue, readLimit } from '@/lib/pagination';
-import { issuePreview, issueWindow } from '@/features/issues/issue-format';
+import type { IssueSummary, Paginated, SystemIssue } from '@ai-trading/contracts';
+import {
+  KIND_OPTIONS,
+  SCOPE_OPTIONS,
+  SEVERITY_OPTIONS,
+  SOURCE_OPTIONS,
+} from '@ai-trading/contracts';
+import { formatDateTime, formatNumber } from '@ai-trading/contracts';
+import { label } from '@ai-trading/contracts';
+import { originHref } from '@ai-trading/contracts';
+import { readCursorValue, readLimit } from '@ai-trading/contracts';
+import { issuePreview, issueWindow } from '@ai-trading/contracts';
 import { IssueDialog } from '@/features/issues/components/issue-dialog';
 import { TableCard } from '@/components/dashboard/table-card';
 import { TableSummary } from '@/components/dashboard/table-summary';
@@ -22,51 +28,6 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-
-const SEVERITY_OPTIONS = [
-  { value: '', label: 'All severities' },
-  { value: 'critical', label: 'Critical' },
-  { value: 'warning', label: 'Warning' },
-  { value: 'info', label: 'Info' },
-] as const;
-
-const SOURCE_OPTIONS = [
-  { value: '', label: 'All sources' },
-  { value: 'ingestion', label: 'Ingestion' },
-  { value: 'validation', label: 'Validation' },
-  { value: 'reconciliation', label: 'Reconciliation' },
-  { value: 'manual', label: 'Manual' },
-] as const;
-
-const SCOPE_OPTIONS = [
-  { value: '', label: 'All scopes' },
-  { value: 'instrument', label: 'Instrument' },
-  { value: 'provider', label: 'Provider' },
-  { value: 'system', label: 'System' },
-] as const;
-
-const KIND_OPTIONS = [
-  { value: '', label: 'All kinds' },
-  { value: 'candle_fetch_failed', label: 'Candle fetch failed' },
-  { value: 'missing_bar', label: 'Missing bar' },
-  { value: 'gap', label: 'Gap' },
-  { value: 'coverage_shortfall', label: 'Coverage shortfall' },
-  { value: 'partial_bar', label: 'Partial bar' },
-  { value: 'calendar_mismatch', label: 'Calendar mismatch' },
-  { value: 'invalid_ohlc', label: 'Invalid OHLC' },
-  { value: 'schema_invalid', label: 'Schema invalid' },
-  { value: 'duplicate_bar', label: 'Duplicate bar' },
-  { value: 'tick_size_mismatch', label: 'Tick size mismatch' },
-  { value: 'provider_revision', label: 'Provider revision' },
-  { value: 'mapping_missing', label: 'Mapping missing' },
-  { value: 'instrument_missing', label: 'Instrument missing' },
-  { value: 'unsupported_instrument', label: 'Unsupported instrument' },
-  { value: 'corporate_action_mismatch', label: 'Corporate action mismatch' },
-  { value: 'stale_ingestion', label: 'Stale ingestion' },
-  { value: 'stale_job', label: 'Stale job' },
-  { value: 'stale_coverage', label: 'Stale coverage' },
-  { value: 'duplicate_mapping', label: 'Duplicate mapping' },
-] as const;
 
 export default async function IssuesPage({
   searchParams,

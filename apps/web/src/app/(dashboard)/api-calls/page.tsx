@@ -1,8 +1,8 @@
 import { apiFetch } from '@/lib/api';
-import type { ExternalApiCallPage } from '@/lib/types';
-import { formatDuration, formatNumber } from '@/lib/format';
-import { originHref } from '@/lib/navigation';
-import { readCursorValue, readLimit } from '@/lib/pagination';
+import type { ExternalApiCallPage } from '@ai-trading/contracts';
+import { formatDuration, formatNumber } from '@ai-trading/contracts';
+import { originHref } from '@ai-trading/contracts';
+import { readCursorValue, readLimit } from '@ai-trading/contracts';
 import { TableCard } from '@/components/dashboard/table-card';
 import { TableSummary } from '@/components/dashboard/table-summary';
 import { EmptyState } from '@/components/dashboard/empty-state';
@@ -15,7 +15,7 @@ import { TableRefreshButton } from '@/components/dashboard/table-actions';
 import { PageSizeSelect } from '@/components/dashboard/page-size-select';
 import { Pagination } from '@/components/dashboard/pagination';
 import { ApiCallTable } from '@/features/jobs/components/api-call-table';
-import { API_OUTCOME_OPTIONS, API_SERVICE_OPTIONS } from '@/features/jobs/api-call-labels';
+import { API_OUTCOME_OPTIONS, API_SERVICE_OPTIONS } from '@ai-trading/contracts';
 
 export default async function ApiCallsPage({
   searchParams,

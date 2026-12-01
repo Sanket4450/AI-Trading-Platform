@@ -7,11 +7,11 @@ import type {
   Paginated,
   ProviderStatus,
   SystemSetting,
-} from '@/lib/types';
-import { readLimit, readOffset } from '@/lib/pagination';
-import { configurationTypes } from '@/lib/configuration';
-import { formatDate, formatDateTime, formatNumber } from '@/lib/format';
-import { formatSettingKey, label } from '@/lib/labels';
+} from '@ai-trading/contracts';
+import { readLimit, readOffset } from '@ai-trading/contracts';
+import { CONFIGURATION_TYPES } from '@ai-trading/contracts';
+import { formatDate, formatDateTime, formatNumber } from '@ai-trading/contracts';
+import { formatSettingKey, label } from '@ai-trading/contracts';
 import { SectionCard } from '@/components/dashboard/section-card';
 import { EmptyState } from '@/components/dashboard/empty-state';
 import { KeyValueGrid } from '@/components/dashboard/key-value-grid';
@@ -171,7 +171,7 @@ export default async function SettingsPage({
               submitOnChange
               options={[
                 { value: '', label: 'All types' },
-                ...configurationTypes.map((type) => ({ value: type, label: label(type) })),
+                ...CONFIGURATION_TYPES.map((type) => ({ value: type, label: label(type) })),
               ]}
             />
           </TableFilters>

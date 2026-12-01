@@ -1,20 +1,15 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsIn, IsISO8601, IsOptional } from 'class-validator';
-
-export const CONFIGURATION_ROLES = [
-  'parameters',
-  'risk',
-  'execution',
-] as const;
+import { BINDING_ROLES } from '@ai-trading/contracts';
 
 export class EffectiveConfigQueryDto {
   @ApiPropertyOptional({
-    enum: [...CONFIGURATION_ROLES],
+    enum: [...BINDING_ROLES],
     default: 'parameters',
   })
   @IsOptional()
-  @IsIn(CONFIGURATION_ROLES)
-  role?: (typeof CONFIGURATION_ROLES)[number];
+  @IsIn(BINDING_ROLES)
+  role?: (typeof BINDING_ROLES)[number];
 
   @ApiPropertyOptional({
     type: String,

@@ -3,9 +3,9 @@
 import { useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { SlidersHorizontal } from 'lucide-react';
-import type { ConfigurationVersion } from '@/lib/types';
-import { formatDateTime } from '@/lib/format';
-import { label } from '@/lib/labels';
+import type { ConfigurationVersion } from '@ai-trading/contracts';
+import { formatDateTime } from '@ai-trading/contracts';
+import { label } from '@ai-trading/contracts';
 import { FormDialog } from '@/components/dashboard/form-dialog';
 import { FormField, FormSelect } from '@/components/dashboard/form-field';
 import { JsonBlock } from '@/components/dashboard/json-block';
@@ -31,9 +31,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { BINDING_ROLES } from '@ai-trading/contracts';
 import { useBindConfiguration } from './mutations';
-
-const bindingRoles = ['parameters', 'risk', 'execution'] as const;
 
 /**
  * Read-only snapshot viewer that also hosts the bind-to-strategy write. It is opened by the
@@ -153,7 +152,7 @@ export function ConfigurationVersionDialog({
                     id={`role-${version.id}`}
                     name="role"
                     defaultValue="parameters"
-                    options={bindingRoles.map((role) => ({ value: role, label: label(role) }))}
+                    options={BINDING_ROLES.map((role) => ({ value: role, label: label(role) }))}
                   />
                 </FormField>
               </FormDialog>

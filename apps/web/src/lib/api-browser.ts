@@ -1,16 +1,12 @@
 'use client';
 
-import { ApiError, UnauthorizedError } from './api-error';
-
-const PROXY_BASE = '/api/proxy';
-const AUTH_BASE = '/api/auth';
-const SESSION_EXPIRED_PATH = '/api/auth/session-expired';
-
-export interface ApiRequestInit {
-  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
-  body?: unknown;
-  signal?: AbortSignal;
-}
+import {
+  API_PROXY_BASE,
+  AUTH_PROXY_BASE,
+  SESSION_EXPIRED_PATH,
+  type ApiRequestInit,
+} from '@ai-trading/contracts';
+import { ApiError, UnauthorizedError } from '@ai-trading/contracts';
 
 /**
  * Single browser entry point: JSON in, JSON out, one error contract. `onUnauthorized` only runs
@@ -60,16 +56,16 @@ function expireSession(): void {
 
 /** Calls the Nest API through the BFF proxy so the session token stays HttpOnly. */
 export function apiRequest<T>(path: string, init: ApiRequestInit = {}): Promise<T> {
-  return request<T>(`${PROXY_BASE}${path}`, init, expireSession);
+  return request<T>(`${API_PROXY_BASE}${path}`, init, expireSession);
 }
 
 export function authLogin(email: string, password: string): Promise<{ user?: unknown }> {
-  return request<{ user?: unknown }>(`${AUTH_BASE}/login`, {
+  return request<{ user?: unknown }>(`${AUTH_PROXY_BASE}/login`, {
     method: 'POST',
     body: { email, password },
   });
 }
 
 export function authLogout(): Promise<{ ok: boolean }> {
-  return request<{ ok: boolean }>(`${AUTH_BASE}/logout`, { method: 'POST' });
+  return request<{ ok: boolean }>(`${AUTH_PROXY_BASE}/logout`, { method: 'POST' });
 }

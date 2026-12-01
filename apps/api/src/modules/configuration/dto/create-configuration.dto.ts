@@ -9,14 +9,12 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
-
-export const configurationTypes = ['strategy', 'risk', 'system'] as const;
-export const bindingRoles = ['parameters', 'risk', 'execution'] as const;
+import { BINDING_ROLES, CONFIGURATION_TYPES } from '@ai-trading/contracts';
 
 export class CreateConfigurationDto {
-  @ApiProperty({ enum: [...configurationTypes] })
-  @IsIn(configurationTypes)
-  configType!: (typeof configurationTypes)[number];
+  @ApiProperty({ enum: [...CONFIGURATION_TYPES] })
+  @IsIn(CONFIGURATION_TYPES)
+  configType!: (typeof CONFIGURATION_TYPES)[number];
 
   @ApiProperty({
     description:
@@ -67,7 +65,7 @@ export class BindConfigurationDto {
   @IsUUID()
   strategyVersionId!: string;
 
-  @ApiProperty({ enum: [...bindingRoles] })
-  @IsIn(bindingRoles)
-  role!: (typeof bindingRoles)[number];
+  @ApiProperty({ enum: [...BINDING_ROLES] })
+  @IsIn(BINDING_ROLES)
+  role!: (typeof BINDING_ROLES)[number];
 }

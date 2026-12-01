@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { importCorporateActions, recordAudit } from '@ai-trading/database';
-import type { RequestMeta } from '../../common/http/request-meta.js';
+import type { RequestMeta } from '@ai-trading/contracts';
 import type {
   CorporateActionImportDto,
   CorporateActionRowDto,

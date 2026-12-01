@@ -1,8 +1,6 @@
 import { NextResponse } from 'next/server';
-
-const API_BASE = process.env.API_URL ?? 'http://localhost:8000/api/v1';
-const SESSION_COOKIE = 'ai_trading_session';
-const LOGIN_TIMEOUT_MS = 10_000;
+import { env } from '@ai-trading/configuration';
+import { LOGIN_TIMEOUT_MS, SESSION_COOKIE } from '@ai-trading/contracts';
 
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as {
@@ -12,7 +10,7 @@ export async function POST(request: Request) {
 
   let upstream: Response;
   try {
-    upstream = await fetch(`${API_BASE}/auth/login`, {
+    upstream = await fetch(`${env.API_URL}/auth/login`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ email: body.email, password: body.password }),
@@ -56,7 +54,7 @@ export async function POST(request: Request) {
   response.cookies.set(SESSION_COOKIE, payload.token, {
     httpOnly: true,
     sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
+    secure: env.NODE_ENV === 'production',
     path: '/',
     maxAge,
   });
