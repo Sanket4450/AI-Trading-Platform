@@ -402,6 +402,16 @@ the day is a classified provider omission. It is a new ledger, not a column chan
 removed the day for the whole universe (`market`). Excluded days never appear in
 `strategy_evaluation_results`.
 
+## Legacy strategy version merge (`0025_merge_legacy_strategy_version.sql`)
+
+No table or column is added. The migration only runs when `orb-15m` has both an `r1-seed` version 1
+and a runnable `opening-range-breakout@1.0.0` version. It re-points config bindings and every
+table that references a strategy version, then rewrites version 1's `code_ref`/schema and deletes
+the duplicate. Because `strategy_versions` is protected by `trg_strategy_versions_immutable`, the
+migration disables that trigger for the duration of its transaction and re-enables it before
+committing. Fresh databases and databases that already have a single runnable version are left
+untouched.
+
 ## Kept with a stated owner
 
 - `instruments.freeze_quantity` — R5 order slicing.

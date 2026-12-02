@@ -215,9 +215,9 @@ pnpm dev                      # builds all packages, then web:3000, api:8000, wo
 
 ## Database and migrations
 
-- Migrations are numbered SQL files in `packages/database/migrations/` (`0000`–`0024`). The runner
+- Migrations are numbered SQL files in `packages/database/migrations/` (`0000`–`0025`). The runner
   records SHA-256 checksums and refuses to run if an applied file changed.
-- **Never edit an applied migration**; add a new numbered file. `0001`–`0024` are hand-written
+- **Never edit an applied migration**; add a new numbered file. `0001`–`0025` are hand-written
   custom SQL, so point future `drizzle-kit generate` runs at a fresh directory or rename the output
   to the next free number.
 - FKs, partial/BRIN indexes, partitions, triggers and the materialized view live in explicit SQL;
@@ -225,8 +225,9 @@ pnpm dev                      # builds all packages, then web:3000, api:8000, wo
 - `pnpm db:seed` builds `@ai-trading/domain` first. Running `tsx seed.ts` directly can fail on stale
   package output.
 - `pnpm db:verify` expects 59 logical tables, 1 materialized view, >=63 candle partitions, >=15
-  quote partitions, the R3 evaluation tables/indexes, `orb-15m` version 2 bound, exactly one NIFTY
-  50 index, 0 live orders, and a parameters binding for every strategy version.
+  quote partitions, the R3 evaluation tables/indexes, exactly one runnable `orb-15m` version active
+  and bound, exactly one NIFTY 50 index, 0 live orders, and a parameters binding for every strategy
+  version.
 
 ## Framework quirks
 

@@ -184,8 +184,8 @@ pnpm db:verify
 ```
 
 `pnpm db:verify` expects 59 logical tables, the R2/R3 tables and indexes, 51 sync targets with status
-rows and primary mappings, a 2022–2027 calendar, valid tick sizes, `orb-15m` version 2 bound and zero
-orders.
+rows and primary mappings, a 2022–2027 calendar, valid tick sizes, exactly one runnable `orb-15m`
+version active and bound, and zero orders.
 
 Strict coverage is the only completeness verdict. `instrument_day_coverage` stores one row per
 instrument per expected trading day with `expected_bars` and `stored_bars`; missing minutes are

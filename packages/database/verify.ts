@@ -173,20 +173,32 @@ try {
       )
   `;
 
-  const version2Rows = await sql<
-    { code_ref: string; status: string; parameter_schema: unknown; bindings: number }[]
+  const runnableVersionRows = await sql<
+    {
+      version: number;
+      code_ref: string;
+      status: string;
+      parameter_schema: unknown;
+      bindings: number;
+      runnable_versions: number;
+    }[]
   >`
-    SELECT sv.code_ref, sv.status, sv.parameter_schema,
+    SELECT sv.version, sv.code_ref, sv.status, sv.parameter_schema,
            (SELECT count(*)::int FROM strategy_config_bindings b
-             WHERE b.strategy_version_id = sv.id AND b.role = 'parameters') AS bindings
+             WHERE b.strategy_version_id = sv.id AND b.role = 'parameters') AS bindings,
+           (SELECT count(*)::int
+              FROM strategy_versions rv
+              JOIN strategies rs ON rs.id = rv.strategy_id
+             WHERE rs.code = 'orb-15m' AND rv.code_ref = ${ORB_CODE_REF}) AS runnable_versions
     FROM strategy_versions sv
     JOIN strategies s ON s.id = sv.strategy_id
-    WHERE s.code = 'orb-15m' AND sv.version = 2
+    WHERE s.code = 'orb-15m' AND sv.code_ref = ${ORB_CODE_REF}
+    ORDER BY sv.version
     LIMIT 1
   `;
-  const version2 = version2Rows[0] ?? null;
-  const version2SchemaMatches = version2
-    ? canonicalJson(version2.parameter_schema) === canonicalJson(ORB_PARAMETER_SCHEMA)
+  const runnableVersion = runnableVersionRows[0] ?? null;
+  const runnableSchemaMatches = runnableVersion
+    ? canonicalJson(runnableVersion.parameter_schema) === canonicalJson(ORB_PARAMETER_SCHEMA)
     : false;
 
   const [indexInstruments] = await sql<{ count: number }[]>`
@@ -264,14 +276,15 @@ try {
       value: droppedColumns.count,
     },
     {
-      name: 'orb-15m version 2 is active and bound',
+      name: 'orb-15m has exactly one runnable version that is active and bound',
       ok:
-        version2?.code_ref === ORB_CODE_REF &&
-        version2.status === 'active' &&
-        version2.bindings === 1 &&
-        version2SchemaMatches,
-      value: version2
-        ? `${version2.code_ref} / ${version2.status} / bindings ${version2.bindings} / schema ${version2SchemaMatches ? 'match' : 'DIFF'}`
+        runnableVersion?.code_ref === ORB_CODE_REF &&
+        runnableVersion.status === 'active' &&
+        runnableVersion.bindings === 1 &&
+        runnableVersion.runnable_versions === 1 &&
+        runnableSchemaMatches,
+      value: runnableVersion
+        ? `v${runnableVersion.version} / ${runnableVersion.code_ref} / ${runnableVersion.status} / versions ${runnableVersion.runnable_versions} / bindings ${runnableVersion.bindings} / schema ${runnableSchemaMatches ? 'match' : 'DIFF'}`
         : 'missing',
     },
     {

@@ -388,10 +388,12 @@ second refresh.
   tick rounding) and the deterministic ORB session evaluator in `packages/strategies`.
 - Static registry keyed by `strategies.code`, `code_ref` parsing, deep schema equality and `ajv`
   parameter validation.
-- Migrations `0020_r3_strategy_evaluation.sql`, `0021_r3_drop_dead_columns.sql` and
-  `0024_r3_evaluation_exclusions.sql`; 59 logical tables and one materialized view.
-- `orb-15m` version 2 (`opening-range-breakout@1.0.0`) with the shared schema and bindings to the
-  existing parameter, risk and system configuration versions. Version 1 remains `validated`.
+- Migrations `0020_r3_strategy_evaluation.sql`, `0021_r3_drop_dead_columns.sql`,
+  `0024_r3_evaluation_exclusions.sql` and `0025_merge_legacy_strategy_version.sql`; 59 logical
+  tables and one materialized view.
+- `orb-15m` version 1 is the seeded runnable version (`opening-range-breakout@1.0.0`) with the shared
+  schema and bindings to the existing parameter, risk and system configuration versions. Fresh
+  installs seed only this version; later versions are created by the operator.
 - `strategy-evaluation` job, worker processor and module registration, day-batched evaluation,
   per-day delete/insert idempotency, cancellation between days and progress per day.
 - API create/list/detail/results/signals/cancel routes with admin-only mutation, pinned configs,
@@ -404,6 +406,12 @@ second refresh.
 
 - The shared ORB schema includes the seeded `strategy` key and the documented optional parameters so
   the immutable configuration v1 remains valid without being rewritten.
+- Strategy version consolidation (2026-12-02): fresh databases seed a single runnable version 1
+  (`opening-range-breakout@1.0.0`) and no `r1-seed` fixture. An upgraded R1/R2 database keeps its
+  immutable `r1-seed` row and gets a runnable fallback; migration
+  `0025_merge_legacy_strategy_version.sql` merges an existing pair by disabling the version
+  immutability trigger inside the migration transaction, re-pointing references and deleting the
+  duplicate. This deliberately deviates from the R3 plan's two-version provenance for new installs.
 - `signal_at` is the bar close; `candle_start` is the bar start.
 - R3 enforces the plan's one-open-position session book even if a config says more. Values above one
   are not implemented in this release.

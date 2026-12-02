@@ -143,7 +143,7 @@ afterAll(async () => {
 });
 
 describe('R3 database and research pipeline', () => {
-  it('creates 59 tables, the evaluation objects and version 2', async () => {
+  it('creates 59 tables, the evaluation objects and the runnable strategy version', async () => {
     const [schema] = await sql<{ tables: number }[]>`
       select count(*) filter (
         where relkind in ('r','p')
@@ -155,22 +155,27 @@ describe('R3 database and research pipeline', () => {
     `;
     expect(schema.tables).toBe(59);
 
-    const version = await sql<{ code_ref: string; status: string; schema: unknown }[]>`
-      select sv.code_ref, sv.status, sv.parameter_schema as schema
+    const versions = await sql<
+      { version: number; code_ref: string; status: string; schema: unknown }[]
+    >`
+      select sv.version, sv.code_ref, sv.status, sv.parameter_schema as schema
       from strategy_versions sv
       join strategies s on s.id = sv.strategy_id
-      where s.code = 'orb-15m' and sv.version = 2
+      where s.code = 'orb-15m'
+      order by sv.version
     `;
-    expect(version[0]?.code_ref).toBe(ORB_CODE_REF);
-    expect(version[0]?.status).toBe('active');
-    expect(canonicalJson(version[0]?.schema)).toBe(canonicalJson(ORB_PARAMETER_SCHEMA));
+    expect(versions).toHaveLength(1);
+    expect(versions[0]?.version).toBe(1);
+    expect(versions[0]?.code_ref).toBe(ORB_CODE_REF);
+    expect(versions[0]?.status).toBe('active');
+    expect(canonicalJson(versions[0]?.schema)).toBe(canonicalJson(ORB_PARAMETER_SCHEMA));
 
     const [bindings] = await sql<{ count: number }[]>`
       select count(*)::int as count
       from strategy_config_bindings b
       join strategy_versions sv on sv.id = b.strategy_version_id
       join strategies s on s.id = sv.strategy_id
-      where s.code = 'orb-15m' and sv.version = 2
+      where s.code = 'orb-15m' and sv.code_ref = ${ORB_CODE_REF}
     `;
     expect(bindings.count).toBe(3);
 
@@ -212,7 +217,7 @@ describe('R3 database and research pipeline', () => {
     const [version] = await sql<{ id: string }[]>`
       select sv.id from strategy_versions sv
       join strategies s on s.id = sv.strategy_id
-      where s.code = 'orb-15m' and sv.version = 2
+      where s.code = 'orb-15m' and sv.code_ref = ${ORB_CODE_REF}
     `;
     const [parameters] = await sql<{ id: string }[]>`
       select b.configuration_version_id as id

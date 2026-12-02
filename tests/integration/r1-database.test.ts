@@ -96,9 +96,9 @@ describe('R2 database lifecycle', () => {
     expect(counts.instruments).toBe(51);
     expect(counts.mappings).toBe(51);
     expect(counts.sync_targets).toBe(51);
-    expect(counts.strategy_versions).toBe(2);
+    expect(counts.strategy_versions).toBe(1);
     expect(counts.configurations).toBe(3);
-    expect(counts.bindings).toBe(6);
+    expect(counts.bindings).toBe(3);
     expect(counts.permissions).toBe(20);
   });
 

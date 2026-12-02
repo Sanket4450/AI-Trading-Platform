@@ -194,12 +194,18 @@ Schedules run in `Asia/Kolkata` (`apps/worker/src/schedulers/market.scheduler.ts
 | `0019_drop_job_runs_group_id` | Dropped the unused `job_runs.group_id`. |
 | `0020_r3_strategy_evaluation` | Added evaluation runs/results, research signal scope and the `strategy-evaluation` job/stage checks. |
 | `0021_r3_drop_dead_columns` | Dropped seven columns with no producer, consumer or planned owner. |
+| `0022_trading_calendar_session_breaks` | Added session-break storage to the trading calendar. |
+| `0023_drop_accounts_base_currency` | Dropped the unused `accounts.base_currency`. |
+| `0024_r3_evaluation_exclusions` | Added the provider-omission exclusion ledger. |
+| `0025_merge_legacy_strategy_version` | Merged the R1 `r1-seed` version into the runnable version on databases that had both. |
 
 The seed creates the admin operator, one Upstox account, NSE/BSE exchanges, 51 sync targets (the
 NIFTY 50 index and 50 cash equities), primary Upstox mappings, a 2022–2027 reviewed calendar
-fixture, `orb-15m` strategy versions 1 and 2 with parameter/risk/system configuration versions and
-their bindings, and one `instrument_data_status` row per target. Version 2 points at
-`opening-range-breakout@1.0.0`; version 1 remains `validated`.
+fixture, one runnable `orb-15m` strategy version (`opening-range-breakout@1.0.0`) with
+parameter/risk/system configuration versions and their bindings, and one `instrument_data_status`
+row per target. Fresh databases get version 1 directly; an upgraded R1/R2 database keeps its
+immutable legacy version 1 and gets the fallback runnable version, which migration `0025` merges
+when both versions already exist.
 
 ## Ingestion and data quality
 
@@ -272,7 +278,8 @@ is never computed on read.
 - `pnpm db:verify` expects 59 logical tables, one materialized view, at least 63 candle partitions,
   at least 15 quote partitions, 51 sync targets with status rows and primary mappings, 2191
   calendar days in 2022–2027, valid tick sizes, the evaluation tables/indexes, the seven dropped
-  columns absent, `orb-15m` version 2 bound, exactly one NIFTY 50 index and zero live orders.
+  columns absent, exactly one runnable `orb-15m` version active and bound, exactly one NIFTY 50
+  index and zero live orders.
 - Integration tests start `postgres:17-alpine` through testcontainers and run migrations plus the
   seed.
 - Broker-contract tests assert that the API does not import order, position or trading modules, that

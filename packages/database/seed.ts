@@ -450,74 +450,6 @@ export async function seedDatabase(options: SeedOptions) {
           id: uuidv7(),
           strategyId: strategy.id,
           version: 1,
-          codeRef: 'r1-seed',
-          parameterSchema: {
-            type: 'object',
-            additionalProperties: false,
-            required: [
-              'openingRangeStart',
-              'openingRangeEnd',
-              'signalTimeframe',
-              'entryWindowStart',
-              'entryWindowEnd',
-              'emaFastPeriod',
-              'emaSlowPeriod',
-              'volumeLookbackSessions',
-              'volumeRatioMin',
-              'targetRMultiple',
-              'maxEntriesPerDay',
-              'maxOpenPositions',
-              'eodExitTime',
-            ],
-            properties: {
-              openingRangeStart: { type: 'string', pattern: '^\\d{2}:\\d{2}$' },
-              openingRangeEnd: { type: 'string', pattern: '^\\d{2}:\\d{2}$' },
-              signalTimeframe: { type: 'string', enum: ['5m'] },
-              entryWindowStart: { type: 'string', pattern: '^\\d{2}:\\d{2}$' },
-              entryWindowEnd: { type: 'string', pattern: '^\\d{2}:\\d{2}$' },
-              emaFastPeriod: { type: 'integer', minimum: 1 },
-              emaSlowPeriod: { type: 'integer', minimum: 2 },
-              vwapConfirmation: { type: 'boolean' },
-              volumeLookbackSessions: { type: 'integer', minimum: 1 },
-              volumeRatioMin: { type: 'number', minimum: 0 },
-              stopMode: { type: 'string' },
-              targetRMultiple: { type: 'number', minimum: 0.1 },
-              maxEntriesPerStockPerSession: { type: 'integer', minimum: 1 },
-              maxEntriesPerDay: { type: 'integer', minimum: 1 },
-              maxOpenPositions: { type: 'integer', minimum: 1 },
-              eodExitTime: { type: 'string', pattern: '^\\d{2}:\\d{2}$' },
-              priceProtection: { type: 'boolean' },
-            },
-          },
-          status: 'validated',
-          changelog: 'R1 seed of the ORB specification in context/strategy1.md.',
-          releasedAt: now,
-          createdBy: user.id,
-        })
-        .returning();
-    }
-
-    // R3 implementation provenance. Version 1 stays validated; version 2 points at the
-    // registered pure evaluator and carries the shared parameter schema.
-    let strategyVersion2 = (
-      await tx
-        .select()
-        .from(schema.strategyVersions)
-        .where(
-          and(
-            eq(schema.strategyVersions.strategyId, strategy.id),
-            eq(schema.strategyVersions.version, 2),
-          ),
-        )
-        .limit(1)
-    )[0];
-    if (!strategyVersion2) {
-      [strategyVersion2] = await tx
-        .insert(schema.strategyVersions)
-        .values({
-          id: uuidv7(),
-          strategyId: strategy.id,
-          version: 2,
           codeRef: ORB_CODE_REF,
           parameterSchema: ORB_PARAMETER_SCHEMA,
           status: 'active',
@@ -527,6 +459,48 @@ export async function seedDatabase(options: SeedOptions) {
           createdBy: user.id,
         })
         .returning();
+    }
+
+    // An R1 database keeps an immutable r1-seed version 1. Add the runnable version so an
+    // upgraded database is never left without a strategy the evaluator can resolve.
+    let fallbackVersion: typeof strategyVersion | null = null;
+    if (strategyVersion.codeRef !== ORB_CODE_REF) {
+      fallbackVersion =
+        (
+          await tx
+            .select()
+            .from(schema.strategyVersions)
+            .where(
+              and(
+                eq(schema.strategyVersions.strategyId, strategy.id),
+                eq(schema.strategyVersions.codeRef, ORB_CODE_REF),
+              ),
+            )
+            .limit(1)
+        )[0] ?? null;
+      if (!fallbackVersion) {
+        const [{ nextVersion }] = await tx
+          .select({
+            nextVersion: sql<number>`coalesce(max(${schema.strategyVersions.version}), 0) + 1`,
+          })
+          .from(schema.strategyVersions)
+          .where(eq(schema.strategyVersions.strategyId, strategy.id));
+        [fallbackVersion] = await tx
+          .insert(schema.strategyVersions)
+          .values({
+            id: uuidv7(),
+            strategyId: strategy.id,
+            version: nextVersion,
+            codeRef: ORB_CODE_REF,
+            parameterSchema: ORB_PARAMETER_SCHEMA,
+            status: 'active',
+            changelog:
+              'R3 opening-range-breakout implementation. See context/r3-implementation-plan.md.',
+            releasedAt: now,
+            createdBy: user.id,
+          })
+          .returning();
+      }
     }
 
     const strategyConfig = await getOrCreateConfig(tx, {
@@ -592,7 +566,10 @@ export async function seedDatabase(options: SeedOptions) {
       },
     });
 
-    for (const version of [strategyVersion, strategyVersion2]) {
+    for (const version of [
+      strategyVersion,
+      ...(fallbackVersion ? [fallbackVersion] : []),
+    ]) {
       for (const [role, config] of [
         ['parameters', strategyConfig],
         ['risk', riskConfig],
