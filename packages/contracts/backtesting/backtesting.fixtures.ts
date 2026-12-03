@@ -39,6 +39,8 @@ export interface ExitFillScenario {
   readonly tickSize: number;
   readonly adverseTicks: number;
   readonly bar: FillBarFixture;
+  /** The fallback EOD path sells the last bar's close rather than the 15:15 open. */
+  readonly eodUseClose?: boolean;
   readonly expected: {
     readonly reason: 'stop' | 'target' | 'eod';
     readonly price: number;
@@ -209,6 +211,7 @@ export const EXIT_FILL_FIXTURES: readonly ExitFillScenario[] = [
     tickSize: 0.05,
     adverseTicks: 2,
     bar: { open: 100.9, high: 101, low: 100.7, close: 100.95 },
+    eodUseClose: true,
     expected: { reason: 'eod', price: 100.85 },
   },
 ];

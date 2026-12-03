@@ -195,3 +195,10 @@ export const BACKTEST_METRIC_KEYS = BACKTEST_METRIC_DEFINITIONS.map(
 
 export const BACKTEST_METRIC_GROUPS = ['activity', 'execution', 'returns', 'risk'] as const;
 export const BACKTEST_METRIC_UNITS = ['count', 'ratio', 'currency', 'days', 'minutes'] as const;
+
+/** Run-level summary pools the contiguous base windows, not overlapping stress/walk-forward rows. */
+export const BACKTEST_RUN_SUMMARY_WINDOW_TYPES = [
+  'development',
+  'validation',
+  'holdout',
+] as const;

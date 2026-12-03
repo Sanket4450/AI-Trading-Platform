@@ -53,6 +53,29 @@ export interface HoldoutUsage {
   }[];
 }
 
+export type PromotionWindowType = PromotionReviewType | 'custom';
+
+/** One suite window's metrics, keyed by its review type. */
+export interface PromotionWindowMetrics {
+  readonly windowId: string;
+  readonly windowType: PromotionWindowType;
+  readonly metrics: BacktestMetricValues;
+}
+
+export interface PromotionReviewInput {
+  readonly reviewType: PromotionReviewType;
+  readonly windows: readonly PromotionWindowMetrics[];
+  readonly hasApprovedConstituentSnapshot?: boolean;
+  /** Optional pre-pooled metrics for multi-window reviews such as walk-forward. */
+  readonly metrics?: BacktestMetricValues;
+}
+
+export interface PromotionReviewEvaluation {
+  readonly recommendedStatus: 'passed' | 'failed';
+  readonly gates: readonly PromotionGateResult[];
+  readonly metrics: BacktestMetricValues;
+}
+
 /** Shape of `strategy_promotion_reviews.results`. */
 export interface PromotionReviewResults {
   readonly version: 1;

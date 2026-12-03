@@ -48,3 +48,74 @@ export interface BacktestMetricRow {
 
 /** Keyed view returned beside the ordered metric rows. */
 export type BacktestMetricValues = Partial<Record<BacktestMetricKey, number | null>>;
+
+/** One closed round trip handed to the metric calculator. */
+export interface BacktestMetricsTrade {
+  readonly netPnl: number;
+  readonly grossPnl: number;
+  readonly costsTotal: number;
+  readonly quantity: number;
+  readonly entryPrice: number;
+  readonly stopPrice: number | null;
+  readonly entryAt: string;
+  readonly exitAt: string;
+  readonly slippageCost: number;
+}
+
+/** Structural subset of the persisted equity curve that metrics read. */
+export interface BacktestMetricsEquityPoint {
+  readonly curveDate: string;
+  readonly equity: number;
+  readonly exposure: number;
+}
+
+export interface BacktestMetricsEquitySummary {
+  readonly points: readonly BacktestMetricsEquityPoint[];
+  readonly endingEquity: number;
+  readonly maxDrawdownPct: number;
+  readonly maxDrawdownAmount: number;
+  readonly longestDrawdownDays: number;
+}
+
+export interface BacktestMetricsInput {
+  readonly initialCapital: number;
+  readonly window: { readonly fromDate: string; readonly toDate: string };
+  readonly tradingDays: readonly string[];
+  readonly equity: BacktestMetricsEquitySummary;
+  readonly trades: readonly BacktestMetricsTrade[];
+  readonly entryAttempts: number;
+  readonly entryFills: number;
+  readonly entryUnfilled: number;
+}
+
+export type BacktestSummaryWindowType =
+  | 'development'
+  | 'validation'
+  | 'holdout'
+  | 'walk_forward'
+  | 'stress'
+  | 'custom';
+
+/** Per-window input to the run-level summary. Only the base windows are pooled. */
+export interface BacktestRunSummaryWindow {
+  readonly windowType: BacktestSummaryWindowType;
+  readonly tradingDays: readonly string[];
+  readonly trades: readonly BacktestMetricsTrade[];
+  readonly entryAttempts: number;
+  readonly entryFills: number;
+  readonly entryUnfilled: number;
+}
+
+export interface BacktestRunSummaryPool {
+  readonly tradingDays: readonly string[];
+  readonly trades: readonly BacktestMetricsTrade[];
+  readonly entryAttempts: number;
+  readonly entryFills: number;
+  readonly entryUnfilled: number;
+}
+
+export interface BacktestRunSummaryInput {
+  readonly initialCapital: number;
+  readonly window: { readonly fromDate: string; readonly toDate: string };
+  readonly pool: BacktestRunSummaryPool;
+}

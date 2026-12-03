@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   BACKTEST_SUITE_PRESET,
   BACKTEST_SUITE_VERSION,
+  planSingleWindow,
   planSuiteWindows,
   planWalkForwardWindows,
+  validateSingleWindow,
   validateWindowRange,
 } from './index.js';
 
@@ -110,5 +112,64 @@ describe('single-window validation', () => {
     expect(validateWindowRange({ fromDate: '2026-02-30', toDate: '2026-03-01' })).toContain(
       'fromDate must be an ISO date',
     );
+  });
+
+  it('accepts a preset window only on its exact bounds', () => {
+    expect(
+      validateSingleWindow({
+        windowType: 'development',
+        fromDate: '2022-01-01',
+        toDate: '2024-12-31',
+      }),
+    ).toEqual([]);
+    expect(
+      validateSingleWindow({
+        windowType: 'development',
+        fromDate: '2022-01-02',
+        toDate: '2024-12-31',
+      }),
+    ).toContain('development must match the suite preset range exactly');
+  });
+
+  it('plans one custom window including a one-day range', () => {
+    expect(
+      planSingleWindow({
+        windowType: 'custom',
+        fromDate: '2026-01-05',
+        toDate: '2026-01-05',
+      }),
+    ).toEqual({
+      index: 0,
+      type: 'custom',
+      fromDate: '2026-01-05',
+      toDate: '2026-01-05',
+      slippageMultiplier: 1,
+    });
+  });
+
+  it('plans a preset single window with the same bounds', () => {
+    expect(
+      planSingleWindow({
+        windowType: 'holdout',
+        fromDate: '2026-01-01',
+        toDate: '2026-09-30',
+      }),
+    ).toEqual({
+      index: 0,
+      type: 'holdout',
+      fromDate: '2026-01-01',
+      toDate: '2026-09-30',
+      slippageMultiplier: 1,
+    });
+  });
+
+  it('rejects custom ranges beyond the day cap', () => {
+    expect(() =>
+      planSingleWindow({
+        windowType: 'custom',
+        fromDate: '2022-01-01',
+        toDate: '2026-01-01',
+      }),
+    ).toThrow(/must not exceed/);
   });
 });

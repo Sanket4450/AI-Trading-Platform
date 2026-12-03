@@ -1,9 +1,13 @@
+import { BACKTEST_SINGLE_WINDOW_TYPES } from './backtesting.constants.js';
 import type { BacktestDateRange } from './backtesting.types.js';
 import { BACKTEST_MAX_DAYS, BACKTEST_SUITE_PRESET } from './windows.constants.js';
 import type {
+  BacktestSingleWindowInput,
+  BacktestSingleWindowValidationOptions,
   BacktestSuitePreset,
   BacktestWalkForwardPreset,
   BacktestWindowPlan,
+  BacktestWindowValidationOptions,
 } from './windows.types.js';
 
 const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -119,7 +123,7 @@ export function planSuiteWindows(preset: BacktestSuitePreset = BACKTEST_SUITE_PR
 /** Returns human-readable errors; empty means the range is accepted. */
 export function validateWindowRange(
   range: BacktestDateRange,
-  options: { maxDays?: number; notAfter?: string } = {},
+  options: BacktestWindowValidationOptions = {},
 ): string[] {
   const errors: string[] = [];
   if (!isIsoDate(range.fromDate)) errors.push('fromDate must be an ISO date');
@@ -136,4 +140,43 @@ export function validateWindowRange(
     errors.push(`range must not exceed ${maxDays} calendar days`);
   }
   return errors;
+}
+
+/** A single run creates exactly one window; preset types must match the preset range. */
+export function validateSingleWindow(
+  input: BacktestSingleWindowInput,
+  options: BacktestSingleWindowValidationOptions = {},
+): string[] {
+  const errors = validateWindowRange(input, options);
+  if (!(BACKTEST_SINGLE_WINDOW_TYPES as readonly string[]).includes(input.windowType)) {
+    errors.push('windowType must be development, validation, holdout or custom');
+    return errors;
+  }
+  if (input.windowType === 'custom') return errors;
+
+  const preset = options.preset ?? BACKTEST_SUITE_PRESET;
+  const base = preset.baseWindows.find((window) => window.type === input.windowType);
+  if (!base) {
+    errors.push(`Suite preset has no ${input.windowType} window`);
+    return errors;
+  }
+  if (input.fromDate !== base.fromDate || input.toDate !== base.toDate) {
+    errors.push(`${input.windowType} must match the suite preset range exactly`);
+  }
+  return errors;
+}
+
+export function planSingleWindow(
+  input: BacktestSingleWindowInput,
+  preset: BacktestSuitePreset = BACKTEST_SUITE_PRESET,
+): BacktestWindowPlan {
+  const errors = validateSingleWindow(input, { preset });
+  if (errors.length > 0) throw new RangeError(errors.join('; '));
+  return {
+    index: 0,
+    type: input.windowType,
+    fromDate: input.fromDate,
+    toDate: input.toDate,
+    slippageMultiplier: 1,
+  };
 }

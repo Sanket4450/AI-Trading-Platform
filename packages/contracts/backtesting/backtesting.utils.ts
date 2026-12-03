@@ -41,3 +41,20 @@ export function isTerminalBacktestWindowStatus(status: BacktestWindowStatus): bo
 export function isCompletableWindowStatus(status: BacktestWindowStatus): boolean {
   return status === 'completed' || status === 'skipped';
 }
+
+/** Half-up currency rounding, symmetric for negative values. */
+export function roundCurrency(value: number): number {
+  const sign = value < 0 ? -1 : 1;
+  const rounded = sign * (Math.round(Math.abs(value) * 100 + 1e-7) / 100);
+  return Number(rounded.toFixed(2));
+}
+
+/** Fixed ten-decimal precision for ratios, minutes and derived metric averages. */
+export function roundMetricValue(value: number): number {
+  return Number(value.toFixed(10));
+}
+
+/** Price math keeps more precision than paise; the tick rules already round fills. */
+export function roundPriceValue(value: number): number {
+  return Number(value.toFixed(10));
+}

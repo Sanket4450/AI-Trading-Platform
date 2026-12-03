@@ -32,3 +32,19 @@ export interface CostSet {
   readonly exit: CostLegBreakdown;
   readonly total: number;
 }
+
+/** One fill leg handed to the statutory cost model. */
+export interface CostLegInput {
+  readonly side: CostLegSide;
+  readonly quantity: number;
+  readonly price: number;
+  readonly model: CostModelPayload;
+}
+
+/** A completed round trip handed to the statutory cost model. */
+export interface CostSetInput {
+  readonly quantity: number;
+  readonly entryPrice: number;
+  readonly exitPrice: number;
+  readonly model: CostModelPayload;
+}

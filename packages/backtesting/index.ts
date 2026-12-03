@@ -1,6 +1,7 @@
 /**
  * @ai-trading/backtesting
- * Public entry point. The contracts namespace owns every type, constant and pure helper;
- * this package keeps the engine implementation. Framework-specific code stays out.
+ * Public entry point. The pure R4 engine (window planning, fills, costs, corporate
+ * actions, equity, metrics and gates) lives in the contracts namespace; this package
+ * keeps framework-free engine composition added by later phases.
  */
 export * from '@ai-trading/contracts/backtesting';

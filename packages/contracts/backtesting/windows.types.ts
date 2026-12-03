@@ -1,4 +1,8 @@
-import type { BacktestDateRange, BacktestWindowType } from './backtesting.types.js';
+import type {
+  BacktestDateRange,
+  BacktestSingleWindowType,
+  BacktestWindowType,
+} from './backtesting.types.js';
 
 export type BacktestSuiteBaseWindowType = Exclude<
   BacktestWindowType,
@@ -31,4 +35,17 @@ export interface BacktestWindowPlan extends BacktestDateRange {
   readonly index: number;
   readonly type: BacktestWindowType;
   readonly slippageMultiplier: number;
+}
+
+export interface BacktestSingleWindowInput extends BacktestDateRange {
+  readonly windowType: BacktestSingleWindowType;
+}
+
+export interface BacktestWindowValidationOptions {
+  readonly maxDays?: number;
+  readonly notAfter?: string;
+}
+
+export interface BacktestSingleWindowValidationOptions extends BacktestWindowValidationOptions {
+  readonly preset?: BacktestSuitePreset;
 }
