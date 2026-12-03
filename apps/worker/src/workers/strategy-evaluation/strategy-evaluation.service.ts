@@ -6,9 +6,11 @@ import {
   type StrategyEvaluation,
   type StrategyInstrument,
   type StrategyResultDiagnostics,
-  type VolumeSlotSample,
 } from '@ai-trading/domain';
-import { riskConfigurationSchema, validateJsonSchema } from '@ai-trading/configuration';
+import {
+  riskConfigurationSchema,
+  validateJsonSchema,
+} from '@ai-trading/configuration';
 import {
   evaluateOrbSession,
   resolveStrategyRuntime,
@@ -24,16 +26,11 @@ import { missingMinutes } from '@ai-trading/market-data';
 import {
   deleteEvaluationRunArtifacts,
   getCorporateActionsInRange,
-  getCoverageInRange,
   getEvaluationRun,
   getEvaluationRunRiskConfiguration,
-  getFinalCandlesForDay,
-  getFiveMinuteSlotVolume,
-  getIndexCandlesForDates,
   getInstrumentsByIds,
   getJobRun,
   getPriorTradingDaysBefore,
-  getProviderOmissionsInRange,
   getTradingDaysInRange,
   replaceEvaluationDay,
   updateEvaluationRun,
@@ -43,8 +40,8 @@ import {
   type EvaluationDaySignalInput,
   type ProviderOmissionRow,
 } from '@ai-trading/database';
-import { EMA_LOOKBACK_SESSIONS } from '@ai-trading/contracts';
 import { JobTrackingService } from '../../observability/job-tracking.service.js';
+import { StrategySessionDataService } from '../strategy-session-data/strategy-session-data.service.js';
 import type { PreflightSkip } from '@ai-trading/contracts/worker';
 import type { EvaluationRunContext as RunContext } from '@ai-trading/database';
 
@@ -58,27 +55,8 @@ function asJsonSchema(value: unknown): Record<string, unknown> {
     : {};
 }
 
-function toBar(row: {
-  candleStart: Date;
-  open: string;
-  high: string;
-  low: string;
-  close: string;
-  volume: string;
-}): Bar {
-  return {
-    instrument: '',
-    timeframe: '1m',
-    timestamp: row.candleStart,
-    open: toNumber(row.open),
-    high: toNumber(row.high),
-    low: toNumber(row.low),
-    close: toNumber(row.close),
-    volume: toNumber(row.volume),
-  };
-}
-
-function diagnostics(input: {  reason: string;
+function diagnostics(input: {
+  reason: string;
   tradingDate: string;
   sessionOpen: string | null;
   sessionClose: string | null;
@@ -129,13 +107,19 @@ function exclusionInput(
 export class StrategyEvaluationService {
   private readonly logger = new Logger(StrategyEvaluationService.name);
 
-  constructor(private readonly tracking: JobTrackingService) {}
+  constructor(
+    private readonly tracking: JobTrackingService,
+    private readonly sessionData: StrategySessionDataService = new StrategySessionDataService(),
+  ) {}
 
   async run(jobName: string, payload: Record<string, unknown>) {
     if (jobName !== 'strategy-evaluation') {
       throw new Error(`Unknown strategy-evaluation job: ${jobName}`);
     }
-    return this.runEvaluation(String(payload.jobRunId), String(payload.evaluationRunId));
+    return this.runEvaluation(
+      String(payload.jobRunId),
+      String(payload.evaluationRunId),
+    );
   }
 
   private async runEvaluation(jobRunId: string, evaluationRunId: string) {
@@ -152,8 +136,14 @@ export class StrategyEvaluationService {
       });
 
       this.tracking.enterStage(jobRunId, 'evaluate');
-      const days = await getTradingDaysInRange(context.run.fromDate, context.run.toDate);
-      const priorDays = await getPriorTradingDaysBefore(context.run.fromDate, 60);
+      const days = await getTradingDaysInRange(
+        context.run.fromDate,
+        context.run.toDate,
+      );
+      const priorDays = await getPriorTradingDaysBefore(
+        context.run.fromDate,
+        60,
+      );
       const history = [...priorDays].reverse().concat(days);
       let completedDays = 0;
       let evaluated = 0;
@@ -173,7 +163,13 @@ export class StrategyEvaluationService {
             skippedByReason,
             cancelledAt: currentDay,
           });
-          return { cancelled: true, days: completedDays, evaluated, entries, exits };
+          return {
+            cancelled: true,
+            days: completedDays,
+            evaluated,
+            entries,
+            exits,
+          };
         }
 
         const dayHistoryIndex = history.findIndex(
@@ -186,7 +182,9 @@ export class StrategyEvaluationService {
         excluded += daySummary.excluded;
         entries += daySummary.entries;
         exits += daySummary.exits;
-        for (const [reason, count] of Object.entries(daySummary.skippedByReason)) {
+        for (const [reason, count] of Object.entries(
+          daySummary.skippedByReason,
+        )) {
           skippedByReason[reason] = (skippedByReason[reason] ?? 0) + count;
         }
 
@@ -234,7 +232,14 @@ export class StrategyEvaluationService {
         exits,
         coverage,
       });
-      return { days: completedDays, evaluated, excluded, entries, exits, coverage };
+      return {
+        days: completedDays,
+        evaluated,
+        excluded,
+        entries,
+        exits,
+        coverage,
+      };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.logger.error(`Evaluation ${evaluationRunId} failed: ${message}`);
@@ -248,7 +253,9 @@ export class StrategyEvaluationService {
         },
       }).catch(() => undefined);
       try {
-        this.tracking.completeStage(jobRunId, 'evaluate', 'failed', { error: message });
+        this.tracking.completeStage(jobRunId, 'evaluate', 'failed', {
+          error: message,
+        });
       } catch {
         // The tracker is best-effort; the run row already records the failure.
       }
@@ -256,7 +263,10 @@ export class StrategyEvaluationService {
     }
   }
 
-  private async prepare(jobRunId: string, evaluationRunId: string): Promise<RunContext> {
+  private async prepare(
+    jobRunId: string,
+    evaluationRunId: string,
+  ): Promise<RunContext> {
     const run = await getEvaluationRun(evaluationRunId);
     if (!run) throw new Error(`Evaluation run ${evaluationRunId} not found`);
 
@@ -266,7 +276,9 @@ export class StrategyEvaluationService {
       parameterSchema: asJsonSchema(run.parameterSchema),
     });
     if (runtime.status !== 'registered') {
-      throw new Error(runtime.error ?? `Strategy version is not runnable (${runtime.status})`);
+      throw new Error(
+        runtime.error ?? `Strategy version is not runnable (${runtime.status})`,
+      );
     }
 
     const parameterErrors = validateStrategyParameters(
@@ -274,12 +286,17 @@ export class StrategyEvaluationService {
       run.parameterPayload,
     );
     if (parameterErrors.length > 0) {
-      throw new Error(`Invalid strategy parameters: ${parameterErrors.join('; ')}`);
+      throw new Error(
+        `Invalid strategy parameters: ${parameterErrors.join('; ')}`,
+      );
     }
 
     const riskConfig = await getEvaluationRunRiskConfiguration(evaluationRunId);
     if (!riskConfig) throw new Error('Risk configuration is missing');
-    const riskErrors = validateJsonSchema(riskConfigurationSchema, riskConfig.payload);
+    const riskErrors = validateJsonSchema(
+      riskConfigurationSchema,
+      riskConfig.payload,
+    );
     if (riskErrors.length > 0) {
       throw new Error(`Invalid risk configuration: ${riskErrors.join('; ')}`);
     }
@@ -293,12 +310,17 @@ export class StrategyEvaluationService {
       market: { id: string; symbol: string; exchange: string };
       resolved: { id: string; symbol: string }[];
     };
-    const instrumentRows = await getInstrumentsByIds(universe.resolved.map((item) => item.id));
-    const rowById = new Map(instrumentRows.map((row) => [row.instrumentId, row]));
+    const instrumentRows = await getInstrumentsByIds(
+      universe.resolved.map((item) => item.id),
+    );
+    const rowById = new Map(
+      instrumentRows.map((row) => [row.instrumentId, row]),
+    );
     const instruments = universe.resolved
       .map((item) => {
         const row = rowById.get(item.id);
-        if (!row) throw new Error(`Universe instrument ${item.id} no longer exists`);
+        if (!row)
+          throw new Error(`Universe instrument ${item.id} no longer exists`);
         return {
           id: row.instrumentId,
           symbol: row.symbol,
@@ -309,10 +331,13 @@ export class StrategyEvaluationService {
 
     const indexRows = await getInstrumentsByIds([universe.market.id]);
     const index = indexRows[0];
-    if (!index) throw new Error('The pinned NIFTY 50 index instrument no longer exists');
+    if (!index)
+      throw new Error('The pinned NIFTY 50 index instrument no longer exists');
 
     if (instruments.length === 0) {
-      throw new Error('The evaluation universe contains no tradable instrument');
+      throw new Error(
+        'The evaluation universe contains no tradable instrument',
+      );
     }
 
     await deleteEvaluationRunArtifacts(evaluationRunId);
@@ -355,9 +380,12 @@ export class StrategyEvaluationService {
   ) {
     const tradingDate = day.tradingDate;
     const sessionOpenText = day.sessionOpen ? istTime(day.sessionOpen) : null;
-    const sessionCloseText = day.sessionClose ? istTime(day.sessionClose) : null;
-    const instrumentIds = context.instruments.map((instrument) => instrument.id);
-    const allIds = [...instrumentIds, context.indexInstrument.id];
+    const sessionCloseText = day.sessionClose
+      ? istTime(day.sessionClose)
+      : null;
+    const instrumentIds = context.instruments.map(
+      (instrument) => instrument.id,
+    );
 
     if (!day.sessionOpen || !day.sessionClose) {
       return this.persistSkippedDay(
@@ -376,7 +404,10 @@ export class StrategyEvaluationService {
       );
     }
 
-    if (!day.isTradingDay || !isNormalSession(day.sessionOpen, day.sessionClose)) {
+    if (
+      !day.isTradingDay ||
+      !isNormalSession(day.sessionOpen, day.sessionClose)
+    ) {
       return this.persistSkippedDay(
         context,
         tradingDate,
@@ -394,10 +425,14 @@ export class StrategyEvaluationService {
     }
 
     // A classified provider omission is permanent evidence: the day is excluded, not inferred.
-    const omissions = await getProviderOmissionsInRange(allIds, tradingDate, tradingDate);
-    const omissionByInstrument = new Map(
-      omissions.map((omission) => [omission.instrumentId, omission]),
-    );
+    const data = await this.sessionData.loadDay({
+      day,
+      instrumentIds,
+      indexInstrument: context.indexInstrument,
+      parameters: context.parameters,
+      priorDays,
+    });
+    const omissionByInstrument = data.omissionByInstrument;
     const indexOmission = omissionByInstrument.get(context.indexInstrument.id);
     const exclusions: EvaluationDayExclusionInput[] = [];
     if (indexOmission) {
@@ -419,12 +454,20 @@ export class StrategyEvaluationService {
         signals: [],
         exclusions,
       });
-      return { evaluated: 0, excluded: exclusions.length, entries: 0, exits: 0, skippedByReason: {} };
+      return {
+        evaluated: 0,
+        excluded: exclusions.length,
+        entries: 0,
+        exits: 0,
+        skippedByReason: {},
+      };
     }
     for (const instrument of context.instruments) {
       const omission = omissionByInstrument.get(instrument.id);
       if (omission) {
-        exclusions.push(exclusionInput(instrument.id, tradingDate, 'instrument', omission));
+        exclusions.push(
+          exclusionInput(instrument.id, tradingDate, 'instrument', omission),
+        );
       }
     }
     const dayInstruments = context.instruments.filter(
@@ -432,13 +475,17 @@ export class StrategyEvaluationService {
     );
     const dayInstrumentIds = dayInstruments.map((instrument) => instrument.id);
 
-    const coverage = await getCoverageInRange(allIds, tradingDate, tradingDate);
-    const coverageByInstrument = new Map(coverage.map((row) => [row.instrumentId, row]));
+    const coverageByInstrument = data.coverageByInstrument;
     const indexCoverage = coverageByInstrument.get(context.indexInstrument.id);
     const indexExpected = indexCoverage?.expectedBars ?? null;
     const indexStored = indexCoverage?.storedBars ?? null;
 
-    if (!indexCoverage || indexStored === null || indexExpected === null || indexStored === 0) {
+    if (
+      !indexCoverage ||
+      indexStored === null ||
+      indexExpected === null ||
+      indexStored === 0
+    ) {
       return this.persistSkippedDay(
         context,
         tradingDate,
@@ -478,22 +525,8 @@ export class StrategyEvaluationService {
     const covered = dayInstruments.filter((instrument) =>
       coverageByInstrument.has(instrument.id),
     );
-    const candles = await getFinalCandlesForDay(
-      [...covered.map((instrument) => instrument.id), context.indexInstrument.id],
-      tradingDate,
-    );
-    const barsByInstrument = new Map<string, Bar[]>();
-    const indexBars: Bar[] = [];
-    for (const row of candles) {
-      const bar = toBar(row);
-      if (row.instrumentId === context.indexInstrument.id) {
-        indexBars.push({ ...bar, instrument: context.indexInstrument.symbol });
-        continue;
-      }
-      const list = barsByInstrument.get(row.instrumentId) ?? [];
-      list.push(bar);
-      barsByInstrument.set(row.instrumentId, list);
-    }
+    const barsByInstrument = data.barsByInstrument;
+    const indexBars = data.indexBars;
 
     const session = {
       open: day.sessionOpen,
@@ -560,10 +593,17 @@ export class StrategyEvaluationService {
     }
 
     const warmupStart = addDays(tradingDate, -45);
-    const actions = await getCorporateActionsInRange(instrumentIds, warmupStart, tradingDate);
+    const actions = await getCorporateActionsInRange(
+      instrumentIds,
+      warmupStart,
+      tradingDate,
+    );
     const actionInstruments = new Set(
       actions
-        .filter((action) => action.exDate >= warmupStart && action.exDate <= tradingDate)
+        .filter(
+          (action) =>
+            action.exDate >= warmupStart && action.exDate <= tradingDate,
+        )
         .map((action) => action.instrumentId),
     );
     for (const instrument of eligible.slice()) {
@@ -583,14 +623,8 @@ export class StrategyEvaluationService {
       }
     }
 
-    const priorDates = priorDays.map((item) => item.tradingDate).slice(-60);
-    const indexDates = [
-      ...priorDates.slice(-(EMA_LOOKBACK_SESSIONS - 1)),
-      tradingDate,
-    ];
-    const indexHistory = await getIndexCandlesForDates(context.indexInstrument.id, indexDates);
-
-    const volumeHistory = await this.loadVolumeHistory(context, priorDates);
+    const indexHistory = data.indexHistory;
+    const volumeHistory = data.volumeHistory;
 
     const eligibleSet = new Set(eligible.map((instrument) => instrument.id));
     const instrumentBars = new Map<string, readonly Bar[]>();
@@ -607,7 +641,7 @@ export class StrategyEvaluationService {
       },
       instruments: eligible,
       bars: instrumentBars,
-      indexBars: [...indexHistory.map((row) => ({ ...toBar(row), instrument: context.indexInstrument.symbol })), ...indexBars],
+      indexBars: [...indexHistory, ...indexBars],
       indexInstrument: context.indexInstrument,
       volumeHistory,
       initialCapital: Number(context.run.initialCapital),
@@ -624,58 +658,25 @@ export class StrategyEvaluationService {
       },
     });
 
-    return this.persistDay(context, dayInstruments, tradingDate, eligible, skips, evaluation, {
-      sessionOpenText,
-      sessionCloseText,
-      expectedBars: null,
-      storedBars: null,
-      indexExpectedBars: indexExpected,
-      indexStoredBars: indexStored,
-      coverageByInstrument,
-      toleratedGapMinutes,
-      exclusions,
-    });
-  }
-
-  private async loadVolumeHistory(context: RunContext, priorDates: string[]) {
-    const instrumentIds = context.instruments.map((instrument) => instrument.id);
-    const lookback = Math.max(
-      1,
-      Math.min(60, context.parameters.volumeLookbackSessions ?? 20),
+    return this.persistDay(
+      context,
+      dayInstruments,
+      tradingDate,
+      eligible,
+      skips,
+      evaluation,
+      {
+        sessionOpenText,
+        sessionCloseText,
+        expectedBars: null,
+        storedBars: null,
+        indexExpectedBars: indexExpected,
+        indexStoredBars: indexStored,
+        coverageByInstrument,
+        toleratedGapMinutes,
+        exclusions,
+      },
     );
-    const coverage = await getCoverageInRange(
-      instrumentIds,
-      priorDates[0] ?? context.run.fromDate,
-      priorDates.at(-1) ?? context.run.fromDate,
-    );
-    const completeByInstrument = new Map<string, string[]>();
-    for (const row of coverage) {
-      if (row.storedBars !== row.expectedBars) continue;
-      const list = completeByInstrument.get(row.instrumentId) ?? [];
-      list.push(row.tradingDate);
-      completeByInstrument.set(row.instrumentId, list);
-    }
-
-    const selectedDates = new Set<string>();
-    const datesByInstrument = new Map<string, Set<string>>();
-    for (const instrument of context.instruments) {
-      const dates = (completeByInstrument.get(instrument.id) ?? [])
-        .sort()
-        .slice(-lookback);
-      datesByInstrument.set(instrument.id, new Set(dates));
-      for (const date of dates) selectedDates.add(date);
-    }
-
-    const rows = await getFiveMinuteSlotVolume(instrumentIds, [...selectedDates]);
-    const history = new Map<string, VolumeSlotSample[]>();
-    for (const row of rows) {
-      const allowed = datesByInstrument.get(row.instrumentId);
-      if (!allowed?.has(row.tradingDate)) continue;
-      const list = history.get(row.instrumentId) ?? [];
-      list.push({ tradingDate: row.tradingDate, slot: row.slot, volume: row.volume });
-      history.set(row.instrumentId, list);
-    }
-    return history;
   }
 
   private async persistDay(
@@ -692,13 +693,18 @@ export class StrategyEvaluationService {
       storedBars: number | null;
       indexExpectedBars: number | null;
       indexStoredBars: number | null;
-      coverageByInstrument: Map<string, { expectedBars: number; storedBars: number }>;
+      coverageByInstrument: ReadonlyMap<
+        string,
+        { expectedBars: number; storedBars: number }
+      >;
       toleratedGapMinutes: Map<string, number>;
       exclusions: EvaluationDayExclusionInput[];
     },
   ) {
     const results: EvaluationDayResultInput[] = [];
-    const resultByInstrument = new Map(evaluation.results.map((result) => [result.instrumentId, result]));
+    const resultByInstrument = new Map(
+      evaluation.results.map((result) => [result.instrumentId, result]),
+    );
 
     for (const instrument of instruments) {
       const row = input.coverageByInstrument.get(instrument.id);
@@ -749,7 +755,11 @@ export class StrategyEvaluationService {
         diagnostics: {
           ...evaluated.diagnostics,
           ...(input.toleratedGapMinutes.has(instrument.id)
-            ? { toleratedGapMinutes: input.toleratedGapMinutes.get(instrument.id) }
+            ? {
+                toleratedGapMinutes: input.toleratedGapMinutes.get(
+                  instrument.id,
+                ),
+              }
             : {}),
           coverage: {
             expectedBars: row?.expectedBars ?? null,
@@ -762,7 +772,9 @@ export class StrategyEvaluationService {
     }
 
     const signals: EvaluationDaySignalInput[] = evaluation.signals
-      .filter((signal) => eligible.some((instrument) => instrument.id === signal.instrumentId))
+      .filter((signal) =>
+        eligible.some((instrument) => instrument.id === signal.instrumentId),
+      )
       .map((signal) => ({
         strategyVersionId: context.run.strategyVersionId,
         evaluationRunId: context.run.id,
@@ -790,11 +802,14 @@ export class StrategyEvaluationService {
       exclusions: input.exclusions,
     });
 
-    const entries = signals.filter((signal) => signal.signalType === 'entry').length;
+    const entries = signals.filter(
+      (signal) => signal.signalType === 'entry',
+    ).length;
     const skippedByReason: Record<string, number> = {};
     for (const row of results) {
       if (row.status !== 'skipped' || !row.reasonCode) continue;
-      skippedByReason[row.reasonCode] = (skippedByReason[row.reasonCode] ?? 0) + 1;
+      skippedByReason[row.reasonCode] =
+        (skippedByReason[row.reasonCode] ?? 0) + 1;
     }
     return {
       evaluated: results.length,
@@ -816,20 +831,22 @@ export class StrategyEvaluationService {
     note?: string,
     exclusions: EvaluationDayExclusionInput[] = [],
   ) {
-    const results: EvaluationDayResultInput[] = instrumentIds.map((instrumentId) => ({
-      instrumentId,
-      tradingDate,
-      status: 'skipped',
-      reasonCode: reason,
-      diagnostics: diagnostics({
-        reason,
+    const results: EvaluationDayResultInput[] = instrumentIds.map(
+      (instrumentId) => ({
+        instrumentId,
         tradingDate,
-        sessionOpen,
-        sessionClose,
-        coverage,
-        ...(note ? { note } : {}),
+        status: 'skipped',
+        reasonCode: reason,
+        diagnostics: diagnostics({
+          reason,
+          tradingDate,
+          sessionOpen,
+          sessionClose,
+          coverage,
+          ...(note ? { note } : {}),
+        }),
       }),
-    }));
+    );
     await replaceEvaluationDay({
       runId: context.run.id,
       tradingDate,
