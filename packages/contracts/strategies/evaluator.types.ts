@@ -2,10 +2,17 @@ import type {
   Bar,
   EvaluationReasonCode,
   StrategyInstrument,
+  StrategyInstrumentResult,
   StrategyResultDiagnostics,
   StrategySignal,
 } from '../domain/index.js';
-import type { FiveMinuteBar } from '../trading-engine/index.js';
+import type {
+  FiveMinuteBar,
+  StrategyEntryFill,
+  StrategyEntryOrder,
+  StrategyExitFill,
+  StrategyExitOrder,
+} from '../trading-engine/index.js';
 
 export interface Candidate {
   readonly bar: FiveMinuteBar;
@@ -31,6 +38,7 @@ export interface InstrumentAnalysis {
 export interface OpenPosition {
   readonly instrument: StrategyInstrument;
   readonly entrySignal: StrategySignal;
+  readonly entryFill: StrategyEntryFill;
   readonly decisionBar: FiveMinuteBar;
   readonly nextExitAt: Date;
 }
@@ -39,5 +47,29 @@ export interface ExitResult {
   readonly signal: StrategySignal;
   readonly bar: Bar;
   readonly price: number;
+  readonly fill: StrategyExitFill;
+  readonly order: StrategyExitOrder;
 }
 
+/** One submitted entry order and the execution port's decision. */
+export interface OrbEntryExecution {
+  readonly order: StrategyEntryOrder;
+  readonly fill: StrategyEntryFill;
+}
+
+/** One closed exit order and the execution port's fill. */
+export interface OrbExitExecution {
+  readonly order: StrategyExitOrder;
+  readonly fill: StrategyExitFill;
+}
+
+/**
+ * R4 session output. `signals` and `results` stay identical to R3; the execution
+ * arrays carry the filled and cancelled orders that later stages persist.
+ */
+export interface OrbSessionResult {
+  readonly signals: readonly StrategySignal[];
+  readonly results: readonly StrategyInstrumentResult[];
+  readonly entryExecutions: readonly OrbEntryExecution[];
+  readonly exitExecutions: readonly OrbExitExecution[];
+}

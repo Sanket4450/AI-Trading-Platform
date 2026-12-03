@@ -23,6 +23,8 @@ export type EvaluationReasonCode =
   | 'daily_limit'
   | 'unsizeable'
   | 'invalid_stop'
+  | 'protection_breach'
+  | 'no_fill_in_bar'
   | 'invalid_tick'
   | 'vwap_unavailable'
   | 'volume_history_insufficient'
@@ -98,6 +100,8 @@ export interface StrategySignalEvidence {
     byRisk: number;
     byCash: number;
     quantity: number;
+    /** Current closed-trade equity when it differs from the day-start capital. */
+    equity?: number;
   } | null;
   exitPlan: { stopMode: string; targetRMultiple: number } | null;
 }

@@ -3,6 +3,7 @@ import { roundCurrency } from './backtesting.utils.js';
 import { estimatedBuyCostRate } from './cost-model.utils.js';
 import type {
   BacktestBarPrices,
+  EntryFillAtLimitInput,
   EntryFillInput,
   EntryFillResult,
   EntryProtectionInput,
@@ -32,6 +33,38 @@ export function entryLimitPrice(input: EntryProtectionInput): number {
 /** The next one-minute bar decides the entry; a gap through the cap never chases. */
 export function simulateEntryFill(input: EntryFillInput): EntryFillResult {
   return entryFillAtAdverse(input, input.adverseTicks);
+}
+
+/** Entry fill against a protection cap the caller already rounded. */
+export function simulateEntryFillAtLimit(input: EntryFillAtLimitInput): EntryFillResult {
+  assertPositiveFinite(input.limitPrice, 'limitPrice');
+  assertBarPrices(input.nextBar);
+  assertTickSize(input.tickSize);
+  assertNonNegativeFinite(input.adverseTicks, 'adverseTicks');
+  if (input.nextBar.open > input.limitPrice) {
+    return {
+      status: 'cancelled',
+      reasonCode: 'protection_breach',
+      limitPrice: input.limitPrice,
+      fillPrice: null,
+    };
+  }
+
+  const raw = input.nextBar.open + input.adverseTicks * input.tickSize;
+  const fillPrice = Math.min(
+    input.limitPrice,
+    floorToTick(input.nextBar.high, input.tickSize),
+    ceilToTick(raw, input.tickSize),
+  );
+  if (fillPrice > input.nextBar.high || fillPrice < input.nextBar.low || fillPrice <= 0) {
+    return {
+      status: 'cancelled',
+      reasonCode: 'no_fill_in_bar',
+      limitPrice: input.limitPrice,
+      fillPrice: null,
+    };
+  }
+  return { status: 'filled', reasonCode: 'filled', limitPrice: input.limitPrice, fillPrice };
 }
 
 /** Position size at the protection cap, so fill prices cannot leak look-ahead. */
@@ -126,9 +159,7 @@ export function entrySlippageCost(input: EntrySlippageInput): number {
   assertPositiveFinite(input.quantity, 'quantity');
   const counterfactual = entryFillAtAdverse(input, 0);
   if (counterfactual.status !== 'filled' || counterfactual.fillPrice === null) return 0;
-  return roundCurrency(
-    Math.max(0, (input.fillPrice - counterfactual.fillPrice) * input.quantity),
-  );
+  return roundCurrency(Math.max(0, (input.fillPrice - counterfactual.fillPrice) * input.quantity));
 }
 
 /** Adverse price movement on a sell leg relative to zero adverse ticks. */
@@ -146,20 +177,12 @@ function entryFillAtAdverse(input: EntryFillInput, adverseTicks: number): EntryF
   assertTickSize(input.tickSize);
   assertNonNegativeFinite(adverseTicks, 'adverseTicks');
   const limitPrice = entryLimitPrice(input);
-  if (input.nextBar.open > limitPrice) {
-    return { status: 'cancelled', reasonCode: 'protection_breach', limitPrice, fillPrice: null };
-  }
-
-  const raw = input.nextBar.open + adverseTicks * input.tickSize;
-  const fillPrice = Math.min(
+  return simulateEntryFillAtLimit({
     limitPrice,
-    floorToTick(input.nextBar.high, input.tickSize),
-    ceilToTick(raw, input.tickSize),
-  );
-  if (fillPrice > input.nextBar.high || fillPrice < input.nextBar.low || fillPrice <= 0) {
-    return { status: 'cancelled', reasonCode: 'no_fill_in_bar', limitPrice, fillPrice: null };
-  }
-  return { status: 'filled', reasonCode: 'filled', limitPrice, fillPrice };
+    nextBar: input.nextBar,
+    tickSize: input.tickSize,
+    adverseTicks,
+  });
 }
 
 function stopFill(input: ExitFillInput): ExitFillResult | null {

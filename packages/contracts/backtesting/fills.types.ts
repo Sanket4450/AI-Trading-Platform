@@ -24,6 +24,14 @@ export interface EntryFillInput extends EntryProtectionInput {
   readonly nextBar: BacktestBarPrices;
 }
 
+/** Entry fill when the protection cap is already computed by the caller. */
+export interface EntryFillAtLimitInput {
+  readonly limitPrice: number;
+  readonly nextBar: BacktestBarPrices;
+  readonly tickSize: number;
+  readonly adverseTicks: number;
+}
+
 export interface EntryFillResult {
   readonly status: BacktestEntryFillStatus;
   readonly reasonCode: BacktestEntryFillReason;

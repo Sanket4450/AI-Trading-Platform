@@ -16,6 +16,14 @@ export type StrategyExecutionReasonCode =
   | 'missing_exit_bar';
 export type StrategyExitType = 'stop' | 'target' | 'eod';
 
+/** Pricing inputs the session book needs before it can place a simulated order. */
+export interface StrategyExecutionPricing {
+  /** Adverse ticks per side, including any stress multiplier. */
+  readonly adverseTicks: number;
+  /** Conservative buy-side ad-valorem rate used by the cash constraint. */
+  readonly estimatedBuyCostRate: number;
+}
+
 export interface StrategyEntryOrder {
   readonly instrumentId: string;
   readonly signalAt: Date;
@@ -27,6 +35,8 @@ export interface StrategyEntryOrder {
   /** Protection cap computed from the decision close and the adverse-price model. */
   readonly limitPrice: number;
   readonly tickSize: number;
+  /** First one-minute bar after the signal; null when the data set has no next bar. */
+  readonly nextBar: Bar | null;
 }
 
 export interface StrategyEntryFill {
@@ -56,6 +66,8 @@ export interface StrategyExitOrder {
   /** Trigger or end-of-day bar. */
   readonly candleStart: Date;
   readonly bar: Bar;
+  /** Fallback EOD sells the last bar's close instead of the 15:15 open. */
+  readonly eodUseClose?: boolean;
 }
 
 export interface StrategyExitFill {
@@ -75,6 +87,7 @@ export interface StrategyExecutionFillSet {
 }
 
 export interface StrategyExecutionPort {
+  readonly pricing: StrategyExecutionPricing;
   enter(order: StrategyEntryOrder): StrategyEntryFill;
   markExit(order: StrategyExitOrder): StrategyExitFill | null;
   eod(order: StrategyExitOrder): StrategyExitFill | null;

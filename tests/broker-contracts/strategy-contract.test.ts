@@ -47,6 +47,27 @@ describe('shared strategy contract', () => {
       strategySource('registry.ts'),
       strategySource('opening-range-breakout/strategy.ts'),
       strategySource('opening-range-breakout/evaluator.ts'),
+      strategySource('opening-range-breakout/session-book.ts'),
+      strategySource('opening-range-breakout/execution.ts'),
+    ].join('\n');
+    for (const dependency of [
+      '@ai-trading/database',
+      '@nestjs/',
+      'bullmq',
+      'drizzle-orm',
+      'postgres',
+    ]) {
+      expect(sources).not.toContain(dependency);
+    }
+  });
+
+  it('keeps database, queue and framework imports out of the backtesting package', () => {
+    const sources = [
+      readFileSync(new URL('../../packages/backtesting/index.ts', import.meta.url), 'utf8'),
+      readFileSync(
+        new URL('../../packages/backtesting/simulated-execution/port.ts', import.meta.url),
+        'utf8',
+      ),
     ].join('\n');
     for (const dependency of [
       '@ai-trading/database',

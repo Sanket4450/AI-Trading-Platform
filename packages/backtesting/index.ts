@@ -5,3 +5,4 @@
  * keeps framework-free engine composition added by later phases.
  */
 export * from '@ai-trading/contracts/backtesting';
+export * from './simulated-execution/port.js';

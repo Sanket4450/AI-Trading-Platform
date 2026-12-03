@@ -143,7 +143,7 @@ afterAll(async () => {
 });
 
 describe('R3 database and research pipeline', () => {
-  it('creates 59 tables, the evaluation objects and the runnable strategy version', async () => {
+  it('creates 60 tables, the evaluation objects and the runnable strategy version', async () => {
     const [schema] = await sql<{ tables: number }[]>`
       select count(*) filter (
         where relkind in ('r','p')
@@ -153,7 +153,7 @@ describe('R3 database and research pipeline', () => {
       from pg_class c
       where relnamespace = 'public'::regnamespace
     `;
-    expect(schema.tables).toBe(59);
+    expect(schema.tables).toBe(60);
 
     const versions = await sql<
       { version: number; code_ref: string; status: string; schema: unknown }[]
@@ -177,7 +177,7 @@ describe('R3 database and research pipeline', () => {
       join strategies s on s.id = sv.strategy_id
       where s.code = 'orb-15m' and sv.code_ref = ${ORB_CODE_REF}
     `;
-    expect(bindings.count).toBe(3);
+    expect(bindings.count).toBe(5);
 
     const [dropped] = await sql<{ count: number }[]>`
       select count(*)::int as count from information_schema.columns
