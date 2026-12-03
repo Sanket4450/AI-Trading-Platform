@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { assertOfflineMode, assertResearchMode, validateEnv } from './env.js';
 
-describe('R2 environment', () => {
+describe('Environment', () => {
   it('defaults to offline, port 8000 and a 12-hour session', () => {
     const env = validateEnv({});
     expect(env.TRADING_MODE).toBe('offline');
@@ -12,18 +12,20 @@ describe('R2 environment', () => {
     expect(env.DATA_BACKFILL_CHUNK_MONTHS).toBe(1);
   });
 
-  it('accepts offline and research only', () => {
+  it('accepts offline, research and backtesting only', () => {
     expect(() => assertResearchMode('offline')).not.toThrow();
     expect(() => assertResearchMode('research')).not.toThrow();
+    expect(() => assertResearchMode('backtesting')).not.toThrow();
     expect(() => assertResearchMode(undefined)).not.toThrow();
-    for (const mode of ['backtesting', 'paper', 'live']) {
-      expect(() => assertResearchMode(mode)).toThrow(/offline or research/);
+    for (const mode of ['paper', 'live']) {
+      expect(() => assertResearchMode(mode)).toThrow(/offline, research or backtesting/);
     }
   });
 
   it('keeps the R1 alias compatible', () => {
     expect(() => assertOfflineMode('research')).not.toThrow();
-    expect(() => assertOfflineMode('live')).toThrow(/offline or research/);
+    expect(() => assertOfflineMode('backtesting')).not.toThrow();
+    expect(() => assertOfflineMode('live')).toThrow(/offline, research or backtesting/);
   });
 
   it('rejects an unknown trading mode', () => {

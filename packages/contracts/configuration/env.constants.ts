@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { Env } from './env.types.js';
 
 export const tradingModes = ['offline', 'research', 'backtesting', 'paper', 'live'] as const;
-export const researchModes = ['offline', 'research'] as const;
+export const researchModes = ['offline', 'research', 'backtesting'] as const;
 
 const booleanFromEnv = z
   .union([z.boolean(), z.enum(['true', 'false'])])

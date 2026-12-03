@@ -95,7 +95,7 @@ export const configurationVersions = pgTable(
     index('idx_configuration_versions_payload_hash').on(table.payloadHash),
     check(
       'chk_configuration_versions_config_type_1',
-      sql`${table.configType} in ('strategy', 'risk', 'system')`,
+      sql`${table.configType} in ('strategy', 'risk', 'system', 'cost_model', 'slippage_model')`,
     ),
     check('chk_configuration_versions_version_2', sql`${table.version} > 0`),
     check(
@@ -124,7 +124,7 @@ export const strategyConfigBindings = pgTable(
     index('idx_strategy_config_bindings_configuration_version_id').on(table.configurationVersionId),
     check(
       'chk_strategy_config_bindings_role_1',
-      sql`${table.role} in ('parameters', 'risk', 'execution')`,
+      sql`${table.role} in ('parameters', 'risk', 'execution', 'cost', 'slippage')`,
     ),
   ],
 );

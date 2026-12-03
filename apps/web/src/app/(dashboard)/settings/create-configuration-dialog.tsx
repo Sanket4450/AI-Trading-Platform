@@ -31,7 +31,7 @@ export function CreateConfigurationDialog({
         </Button>
       }
       title="Create an immutable version"
-      description="The API validates against the strategy parameter schema or the built-in risk/system schema, then hashes the payload."
+      description="The API validates against the strategy parameter schema or the built-in risk/system/cost/slippage schema, then hashes the payload."
       submitLabel="Validate and create"
       action={action}
       className="sm:max-w-2xl"

@@ -17,8 +17,10 @@ import {
 import { PAGINATION_DEFAULT_LIMIT } from '@ai-trading/domain';
 import { offsetPage } from '../../common/pagination/page.js';
 import {
+  costModelConfigurationSchema,
   hashPayload,
   riskConfigurationSchema,
+  slippageModelConfigurationSchema,
   systemConfigurationSchema,
   validateJsonSchema,
 } from '@ai-trading/configuration';
@@ -206,6 +208,10 @@ export class ConfigurationService {
   private async schemaFor(configType: string, scopeKey: string) {
     if (configType === 'risk')
       return riskConfigurationSchema as unknown as Record<string, unknown>;
+    if (configType === 'cost_model')
+      return costModelConfigurationSchema as unknown as Record<string, unknown>;
+    if (configType === 'slippage_model')
+      return slippageModelConfigurationSchema as unknown as Record<string, unknown>;
     if (configType === 'system') {
       return systemConfigurationSchema as unknown as Record<string, unknown>;
     }

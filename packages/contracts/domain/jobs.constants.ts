@@ -99,6 +99,11 @@ export const JOB_DEFINITIONS = {
     jobType: 'research',
     stages: [stage('prepare'), stage('evaluate', true), stage('finalize')],
   },
+  'backtest-execution': {
+    queueName: QUEUES.backtestExecution,
+    jobType: 'research',
+    stages: [stage('prepare'), stage('windows', true), stage('finalize')],
+  },
 } as const satisfies Record<JobName, JobDefinition>;
 
 export const JOB_NAMES = Object.keys(JOB_DEFINITIONS) as JobName[];

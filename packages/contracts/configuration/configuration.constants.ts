@@ -1,7 +1,13 @@
 /** Configuration document families accepted by the version API. */
-export const CONFIGURATION_TYPES = ['strategy', 'risk', 'system'] as const;
+export const CONFIGURATION_TYPES = [
+  'strategy',
+  'risk',
+  'system',
+  'cost_model',
+  'slippage_model',
+] as const;
 
-export const BINDING_ROLES = ['parameters', 'risk', 'execution'] as const;
+export const BINDING_ROLES = ['parameters', 'risk', 'execution', 'cost', 'slippage'] as const;
 
 /** Seed payload offered when an operator creates a risk version from the settings screen. */
 export const DEFAULT_RISK_PAYLOAD = JSON.stringify(

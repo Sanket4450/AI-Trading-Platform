@@ -31,6 +31,7 @@ export const LABEL_OVERRIDES: Record<string, string> = {
   'refresh-materialized-view': 'Refresh daily stats',
   'ensure-partitions': 'Ensure partitions',
   'strategy-evaluation': 'Strategy evaluation',
+  'backtest-execution': 'Backtest execution',
   research: 'Research',
   registered: 'Registered',
   unregistered: 'Unregistered',

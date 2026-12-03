@@ -24,8 +24,8 @@
     "test": "vitest run --passWithNoTests",
     "db:generate": "drizzle-kit generate --config drizzle.config.ts",
     "db:migrate": "tsx migrate.ts",
-    "db:seed": "pnpm --filter @ai-trading/domain build && tsx seed.ts",
-    "db:verify": "tsx verify.ts",
+    "db:seed": "pnpm --filter @ai-trading/contracts build && pnpm --filter @ai-trading/domain build && tsx seed.ts",
+    "db:verify": "pnpm --filter @ai-trading/contracts build && tsx verify.ts",
     "db:studio": "drizzle-kit studio --config drizzle.config.ts",
     "db:push": "drizzle-kit push --config drizzle.config.ts"
   },
@@ -39,6 +39,7 @@
   },
   "dependencies": {
     "@ai-trading/configuration": "workspace:*",
+    "@ai-trading/contracts": "workspace:*",
     "@ai-trading/domain": "workspace:*",
     "@node-rs/argon2": "^2.2.2",
     "dotenv": "^18.0.9",

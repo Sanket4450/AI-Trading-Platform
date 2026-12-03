@@ -16,6 +16,7 @@
     "observability/index.ts",
     "adapters/index.ts",
     "strategies/index.ts",
+    "backtesting/index.ts",
     "configuration/index.ts",
     "api/index.ts",
     "worker/index.ts"

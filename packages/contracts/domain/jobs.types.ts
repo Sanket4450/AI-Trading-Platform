@@ -43,7 +43,8 @@ export type JobName =
   | 'ingestion-reconcile'
   | 'refresh-materialized-view'
   | 'ensure-partitions'
-  | 'strategy-evaluation';
+  | 'strategy-evaluation'
+  | 'backtest-execution';
 
 export interface JobRunBroadcast {
   id: string;

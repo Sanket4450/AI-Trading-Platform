@@ -1,5 +1,6 @@
 /**
  * @ai-trading/backtesting
- * Public entry point. Keep framework-specific code out of this package.
+ * Public entry point. The contracts namespace owns every type, constant and pure helper;
+ * this package keeps the engine implementation. Framework-specific code stays out.
  */
-export {};
+export * from '@ai-trading/contracts/backtesting';

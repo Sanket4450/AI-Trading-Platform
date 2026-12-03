@@ -4,6 +4,14 @@ import { hash } from '@node-rs/argon2';
 import { and, eq, sql } from 'drizzle-orm';
 import { env } from '@ai-trading/configuration';
 import { hashPayload, ORB_CODE_REF, ORB_PARAMETER_SCHEMA } from '@ai-trading/domain';
+import {
+  COST_MODEL_NSE_INTRADAY,
+  COST_MODEL_SCOPE_KEY,
+  COST_MODEL_VERSION,
+  SLIPPAGE_MODEL_NSE_INTRADAY,
+  SLIPPAGE_MODEL_SCOPE_KEY,
+  SLIPPAGE_MODEL_VERSION,
+} from '@ai-trading/contracts/backtesting';
 import { uuidv7 } from 'uuidv7';
 import { closeDatabase, db } from './client.js';
 import * as schema from './schema/index.js';
@@ -226,7 +234,10 @@ export async function seedDatabase(options: SeedOptions) {
   const accountCode = options.accountCode?.trim() || 'upstox-primary';
   const accountName = options.accountName?.trim() || 'Upstox Primary';
   const brokerUserRef = options.brokerUserRef?.trim() || null;
-  const tradingMode = env.TRADING_MODE === 'research' ? 'research' : 'offline';
+  const tradingMode =
+    env.TRADING_MODE === 'research' || env.TRADING_MODE === 'backtesting'
+      ? env.TRADING_MODE
+      : 'offline';
 
   if (!operatorEmail) throw new Error('SEED_OPERATOR_EMAIL is required');
   if (!options.password) {
@@ -566,6 +577,26 @@ export async function seedDatabase(options: SeedOptions) {
       },
     });
 
+    const costModelConfig = await getOrCreateConfig(tx, {
+      configType: 'cost_model',
+      scopeKey: COST_MODEL_SCOPE_KEY,
+      version: COST_MODEL_VERSION,
+      schemaVersion: '1.0.0',
+      effectiveFrom: now,
+      createdBy: user.id,
+      payload: COST_MODEL_NSE_INTRADAY,
+    });
+
+    const slippageModelConfig = await getOrCreateConfig(tx, {
+      configType: 'slippage_model',
+      scopeKey: SLIPPAGE_MODEL_SCOPE_KEY,
+      version: SLIPPAGE_MODEL_VERSION,
+      schemaVersion: '1.0.0',
+      effectiveFrom: now,
+      createdBy: user.id,
+      payload: SLIPPAGE_MODEL_NSE_INTRADAY,
+    });
+
     for (const version of [
       strategyVersion,
       ...(fallbackVersion ? [fallbackVersion] : []),
@@ -574,6 +605,8 @@ export async function seedDatabase(options: SeedOptions) {
         ['parameters', strategyConfig],
         ['risk', riskConfig],
         ['execution', systemConfig],
+        ['cost', costModelConfig],
+        ['slippage', slippageModelConfig],
       ] as const) {
         const binding = await tx
           .select()
@@ -713,7 +746,13 @@ export async function seedDatabase(options: SeedOptions) {
         syncTargets: syncTargets.length,
         tradingMode,
         strategy: 'orb-15m',
-        configurationVersions: [strategyConfig.id, riskConfig.id, systemConfig.id],
+        configurationVersions: [
+          strategyConfig.id,
+          riskConfig.id,
+          systemConfig.id,
+          costModelConfig.id,
+          slippageModelConfig.id,
+        ],
       },
       requestId: uuidv7(),
       ipAddress: '127.0.0.1',
@@ -729,7 +768,7 @@ export async function seedDatabase(options: SeedOptions) {
       syncTargets: syncTargets.length,
       lastCompletedSession,
       strategy: strategy.code,
-      configurationVersions: 3,
+      configurationVersions: 5,
       calendarRows: calendarRows.length,
     };
   });

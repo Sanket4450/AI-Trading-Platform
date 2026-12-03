@@ -30,14 +30,15 @@ for (const key of envKeys) {
 export const env: Readonly<Env> = Object.freeze(envValues);
 
 /**
- * R2 is a research capability, not a trading capability. Accepting only
- * offline and research makes paper/live unreachable from a configuration change.
+ * R4 is a research capability, not a trading capability. Accepting only
+ * offline, research and backtesting makes paper/live unreachable from a
+ * configuration change.
  */
 export function assertResearchMode(mode: string | undefined = env.TRADING_MODE): void {
   const resolved = mode ?? 'offline';
   if (!(researchModes as readonly string[]).includes(resolved)) {
     throw new Error(
-      `R2 only supports TRADING_MODE=offline or research. Refusing to start with TRADING_MODE=${resolved}.`,
+      `TRADING_MODE must be offline, research or backtesting. Refusing to start with TRADING_MODE=${resolved}.`,
     );
   }
 }

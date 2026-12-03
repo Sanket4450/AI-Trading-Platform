@@ -1,7 +1,20 @@
 import './load-env.js';
 import postgres from 'postgres';
 import { env } from '@ai-trading/configuration';
-import { canonicalJson, ORB_CODE_REF, ORB_PARAMETER_SCHEMA } from '@ai-trading/domain';
+import {
+  canonicalJson,
+  hashPayload,
+  ORB_CODE_REF,
+  ORB_PARAMETER_SCHEMA,
+} from '@ai-trading/domain';
+import {
+  COST_MODEL_NSE_INTRADAY,
+  COST_MODEL_SCOPE_KEY,
+  COST_MODEL_VERSION,
+  SLIPPAGE_MODEL_NSE_INTRADAY,
+  SLIPPAGE_MODEL_SCOPE_KEY,
+  SLIPPAGE_MODEL_VERSION,
+} from '@ai-trading/contracts/backtesting';
 
 const connectionString = env.DATABASE_URL;
 if (!connectionString) {
@@ -175,6 +188,7 @@ try {
 
   const runnableVersionRows = await sql<
     {
+      id: string;
       version: number;
       code_ref: string;
       status: string;
@@ -183,7 +197,7 @@ try {
       runnable_versions: number;
     }[]
   >`
-    SELECT sv.version, sv.code_ref, sv.status, sv.parameter_schema,
+    SELECT sv.id, sv.version, sv.code_ref, sv.status, sv.parameter_schema,
            (SELECT count(*)::int FROM strategy_config_bindings b
              WHERE b.strategy_version_id = sv.id AND b.role = 'parameters') AS bindings,
            (SELECT count(*)::int
@@ -201,6 +215,139 @@ try {
     ? canonicalJson(runnableVersion.parameter_schema) === canonicalJson(ORB_PARAMETER_SCHEMA)
     : false;
 
+  const [r4Schema] = await sql<
+    {
+      intents_table: number;
+      intent_indexes: number;
+      trade_columns: number;
+      trade_derived: number;
+      trade_window_not_null: boolean;
+      trade_exit_not_null: boolean;
+      trade_unique_index: number;
+      window_columns: number;
+      run_columns: number;
+      run_active_index: number;
+      metric_indexes: number;
+      metric_window_column: number;
+      equity_window_not_null: boolean;
+      equity_index: number;
+      review_index: number;
+    }[]
+  >`
+    SELECT
+      (SELECT count(*)::int FROM information_schema.tables
+        WHERE table_schema = 'public' AND table_name = 'backtest_order_intents') AS intents_table,
+      (SELECT count(*)::int FROM pg_indexes
+        WHERE schemaname = 'public'
+          AND indexname IN ('uq_backtest_order_intent_request',
+                            'idx_backtest_order_intents_timeline',
+                            'idx_backtest_order_intents_status',
+                            'idx_backtest_order_intents_instrument')) AS intent_indexes,
+      (SELECT count(*)::int FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'backtest_trades'
+          AND column_name IN ('costs', 'entry_slippage_ticks', 'exit_slippage_ticks')) AS trade_columns,
+      (SELECT count(*)::int FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'backtest_trades'
+          AND column_name IN ('net_pnl', 'r_multiple')) AS trade_derived,
+      (SELECT is_nullable = 'NO' FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'backtest_trades'
+          AND column_name = 'window_id') AS trade_window_not_null,
+      (SELECT is_nullable = 'NO' FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'backtest_trades'
+          AND column_name = 'exit_at') AS trade_exit_not_null,
+      (SELECT count(*)::int FROM pg_indexes
+        WHERE schemaname = 'public' AND indexname = 'uq_backtest_trade_window_entry') AS trade_unique_index,
+      (SELECT count(*)::int FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'backtest_windows'
+          AND column_name IN ('started_at', 'finished_at', 'error', 'summary')) AS window_columns,
+      (SELECT count(*)::int FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'backtest_runs'
+          AND column_name IN ('risk_configuration_version_id',
+                              'cost_model_configuration_version_id',
+                              'slippage_model_configuration_version_id',
+                              'parameter_hash', 'universe', 'mode', 'suite_version', 'error')) AS run_columns,
+      (SELECT count(*)::int FROM pg_indexes
+        WHERE schemaname = 'public' AND indexname = 'uq_backtest_runs_active') AS run_active_index,
+      (SELECT count(*)::int FROM pg_indexes
+        WHERE schemaname = 'public'
+          AND indexname IN ('uq_backtest_metrics_window_key',
+                            'uq_backtest_metrics_run_key',
+                            'idx_backtest_metrics_window_group')) AS metric_indexes,
+      (SELECT count(*)::int FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'backtest_metrics'
+          AND column_name = 'window_id') AS metric_window_column,
+      (SELECT is_nullable = 'NO' FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'backtest_equity_curve'
+          AND column_name = 'window_id') AS equity_window_not_null,
+      (SELECT count(*)::int FROM pg_indexes
+        WHERE schemaname = 'public' AND indexname = 'uq_backtest_equity_window_point') AS equity_index,
+      (SELECT count(*)::int FROM pg_indexes
+        WHERE schemaname = 'public' AND indexname = 'uq_promotion_review_run_type') AS review_index
+  `;
+
+  const [r4Constraints] = await sql<
+    {
+      config_types: string | null;
+      binding_roles: string | null;
+      window_types: string | null;
+      window_dates: string | null;
+      run_dates: string | null;
+      run_mode: string | null;
+      run_universe: string | null;
+    }[]
+  >`
+    SELECT
+      (SELECT pg_get_constraintdef(oid) FROM pg_constraint
+        WHERE conname = 'chk_configuration_versions_config_type_1') AS config_types,
+      (SELECT pg_get_constraintdef(oid) FROM pg_constraint
+        WHERE conname = 'chk_strategy_config_bindings_role_1') AS binding_roles,
+      (SELECT pg_get_constraintdef(oid) FROM pg_constraint
+        WHERE conname = 'chk_backtest_windows_window_type_2') AS window_types,
+      (SELECT pg_get_constraintdef(oid) FROM pg_constraint
+        WHERE conname = 'chk_backtest_windows_from_date_3') AS window_dates,
+      (SELECT pg_get_constraintdef(oid) FROM pg_constraint
+        WHERE conname = 'chk_backtest_runs_dataset_from_1') AS run_dates,
+      (SELECT pg_get_constraintdef(oid) FROM pg_constraint
+        WHERE conname = 'chk_backtest_runs_mode') AS run_mode,
+      (SELECT pg_get_constraintdef(oid) FROM pg_constraint
+        WHERE conname = 'chk_backtest_runs_universe') AS run_universe
+  `;
+
+  const r4ConfigRows = await sql<
+    {
+      config_type: string;
+      scope_key: string;
+      version: number;
+      payload: unknown;
+      payload_hash: string;
+      role: string | null;
+    }[]
+  >`
+    SELECT cv.config_type, cv.scope_key, cv.version, cv.payload, cv.payload_hash, b.role
+    FROM configuration_versions cv
+    LEFT JOIN strategy_config_bindings b
+      ON b.configuration_version_id = cv.id
+     AND b.strategy_version_id = ${runnableVersion?.id ?? null}::uuid
+    WHERE (cv.config_type = 'cost_model'
+           AND cv.scope_key = ${COST_MODEL_SCOPE_KEY}
+           AND cv.version = ${COST_MODEL_VERSION})
+       OR (cv.config_type = 'slippage_model'
+           AND cv.scope_key = ${SLIPPAGE_MODEL_SCOPE_KEY}
+           AND cv.version = ${SLIPPAGE_MODEL_VERSION})
+  `;
+  const costConfig = r4ConfigRows.find((row) => row.config_type === 'cost_model') ?? null;
+  const slippageConfig = r4ConfigRows.find((row) => row.config_type === 'slippage_model') ?? null;
+  const r4ConfigsMatch =
+    r4ConfigRows.length === 2 &&
+    costConfig !== null &&
+    slippageConfig !== null &&
+    costConfig.role === 'cost' &&
+    slippageConfig.role === 'slippage' &&
+    costConfig.payload_hash === hashPayload(COST_MODEL_NSE_INTRADAY) &&
+    slippageConfig.payload_hash === hashPayload(SLIPPAGE_MODEL_NSE_INTRADAY) &&
+    costConfig.payload_hash === hashPayload(costConfig.payload) &&
+    slippageConfig.payload_hash === hashPayload(slippageConfig.payload);
+
   const [indexInstruments] = await sql<{ count: number }[]>`
     SELECT count(*)::int AS count
     FROM instruments
@@ -217,8 +364,15 @@ try {
     LIMIT 1
   `;
 
+  const [jobStageCheck] = await sql<{ definition: string | null }[]>`
+    SELECT pg_get_constraintdef(oid) AS definition
+    FROM pg_constraint
+    WHERE conname = 'chk_job_run_events_stage'
+    LIMIT 1
+  `;
+
   const checks = [
-    { name: '59 logical tables', ok: schema.logical_tables === 59, value: schema.logical_tables },
+    { name: '60 logical tables', ok: schema.logical_tables === 60, value: schema.logical_tables },
     { name: 'materialized view present', ok: schema.matviews >= 1, value: schema.matviews },
     {
       name: 'candle partitions >= 63',
@@ -293,13 +447,72 @@ try {
       value: indexInstruments.count,
     },
     {
-      name: 'job_runs accepts strategy-evaluation',
-      ok: jobNameCheck.definition?.includes('strategy-evaluation') ?? false,
+      name: 'job_runs accepts strategy-evaluation and backtest-execution',
+      ok:
+        (jobNameCheck.definition?.includes('strategy-evaluation') ?? false) &&
+        (jobNameCheck.definition?.includes('backtest-execution') ?? false),
       value: jobNameCheck.definition ? 'present' : 'missing',
+    },
+    {
+      name: 'job_run_events accepts the windows stage',
+      ok: jobStageCheck.definition?.includes("'windows'") ?? false,
+      value: jobStageCheck.definition ? 'present' : 'missing',
+    },
+    {
+      name: 'R4 backtest tables, columns and indexes exist',
+      ok:
+        r4Schema.intents_table === 1 &&
+        r4Schema.intent_indexes === 4 &&
+        r4Schema.trade_columns === 3 &&
+        r4Schema.trade_derived === 0 &&
+        r4Schema.trade_window_not_null &&
+        r4Schema.trade_exit_not_null &&
+        r4Schema.trade_unique_index === 1 &&
+        r4Schema.window_columns === 4 &&
+        r4Schema.run_columns === 8 &&
+        r4Schema.run_active_index === 1 &&
+        r4Schema.metric_indexes === 3 &&
+        r4Schema.metric_window_column === 1 &&
+        r4Schema.equity_window_not_null &&
+        r4Schema.equity_index === 1 &&
+        r4Schema.review_index === 1,
+      value: `${r4Schema.intents_table} intents / ${r4Schema.intent_indexes} intent idx / ${r4Schema.run_columns} run cols / ${r4Schema.metric_indexes} metric idx`,
+    },
+    {
+      name: 'R4 configuration checks accept cost and slippage families',
+      ok:
+        (r4Constraints.config_types?.includes('cost_model') ?? false) &&
+        (r4Constraints.config_types?.includes('slippage_model') ?? false) &&
+        (r4Constraints.binding_roles?.includes("'cost'") ?? false) &&
+        (r4Constraints.binding_roles?.includes("'slippage'") ?? false),
+      value: `${r4Constraints.config_types ? 'config types present' : 'missing'} / ${r4Constraints.binding_roles ? 'roles present' : 'missing'}`,
+    },
+    {
+      name: 'R4 backtest constraints cover mode, universe and windows',
+      ok:
+        (r4Constraints.window_types?.includes("'custom'") ?? false) &&
+        (r4Constraints.window_dates?.includes('>=') ?? false) &&
+        (r4Constraints.run_dates?.includes('>=') ?? false) &&
+        (r4Constraints.run_mode?.includes("'suite'") ?? false) &&
+        (r4Constraints.run_universe?.includes('jsonb_typeof') ?? false),
+      value: [
+        r4Constraints.window_types ? 'window types' : 'missing window types',
+        r4Constraints.window_dates ? 'window dates' : 'missing window dates',
+        r4Constraints.run_mode ? 'run mode' : 'missing run mode',
+      ].join(' / '),
+    },
+    {
+      name: 'cost and slippage models are seeded and bound to the runnable version',
+      ok: r4ConfigsMatch,
+      value: r4ConfigRows.length
+        ? r4ConfigRows
+            .map((row) => `${row.config_type}:v${row.version}:${row.role ?? 'unbound'}`)
+            .join(', ')
+        : 'missing',
     },
   ];
 
-  console.log('R3 database verification');
+  console.log('R4 database verification');
   console.table({
     'logical tables': schema.logical_tables,
     matviews: schema.matviews,
