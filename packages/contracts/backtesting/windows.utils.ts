@@ -7,6 +7,7 @@ import type {
   BacktestSuitePreset,
   BacktestWalkForwardPreset,
   BacktestWindowPlan,
+  BacktestWindowTimelineSpan,
   BacktestWindowValidationOptions,
 } from './windows.types.js';
 
@@ -164,6 +165,38 @@ export function validateSingleWindow(
     errors.push(`${input.windowType} must match the suite preset range exactly`);
   }
   return errors;
+}
+
+/**
+ * Places each window as a percentage of the shared date span, so the UI renders every window
+ * against one axis even when their ranges overlap.
+ */
+export function placeBacktestWindowTimeline(
+  windows: readonly (BacktestDateRange & { readonly id: string })[],
+): BacktestWindowTimelineSpan | null {
+  if (windows.length === 0) return null;
+  let fromDate = windows[0].fromDate;
+  let toDate = windows[0].toDate;
+  for (const window of windows) {
+    if (compareIsoDates(window.fromDate, fromDate) < 0) fromDate = window.fromDate;
+    if (compareIsoDates(window.toDate, toDate) > 0) toDate = window.toDate;
+  }
+  const spanStart = utcDate(fromDate).getTime();
+  const spanEnd = utcDate(toDate).getTime();
+  const spanMs = Math.max(spanEnd - spanStart, 86_400_000);
+  return {
+    fromDate,
+    toDate,
+    placements: windows.map((window) => {
+      const start = utcDate(window.fromDate).getTime();
+      const end = utcDate(window.toDate).getTime();
+      return {
+        id: window.id,
+        leftPct: ((start - spanStart) / spanMs) * 100,
+        widthPct: Math.max(((end - start) / spanMs) * 100, 0.8),
+      };
+    }),
+  };
 }
 
 export function planSingleWindow(

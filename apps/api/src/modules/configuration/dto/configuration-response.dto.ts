@@ -21,6 +21,20 @@ export class ConfigurationBindingDto {
   boundAt!: string;
 }
 
+export class ConfigurationVersionReferenceDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ enum: ['strategy', 'risk', 'system'] })
+  configType!: string;
+
+  @ApiProperty({ example: 'orb' })
+  scopeKey!: string;
+
+  @ApiProperty({ example: 1 })
+  version!: number;
+}
+
 export class ConfigurationVersionDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
@@ -54,6 +68,16 @@ export class ConfigurationVersionDto {
 
   @ApiProperty({ type: String, format: 'uuid', nullable: true })
   createdBy!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, required: false })
+  createdByName?: string | null;
+
+  @ApiProperty({
+    type: ConfigurationVersionReferenceDto,
+    nullable: true,
+    required: false,
+  })
+  supersedes?: ConfigurationVersionReferenceDto | null;
 
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt!: string;

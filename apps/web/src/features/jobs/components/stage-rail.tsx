@@ -2,6 +2,7 @@ import type { JobStage } from '@ai-trading/contracts';
 import { formatClock, formatDuration, formatNumber } from '@ai-trading/contracts';
 import { label } from '@ai-trading/contracts';
 import { STAGE_TONE_CLASSES } from '@ai-trading/contracts';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import { cn } from '@/lib/utils';
 
 /** Ordered rail of a job run's fixed stages, including stages not reached yet. */
@@ -32,7 +33,9 @@ export function StageRail({ stages }: { stages: JobStage[] }) {
                 >
                   {index + 1}
                 </span>
-                <span className="truncate text-xs font-medium">{label(stage.key)}</span>
+                <TruncatedText className="text-xs font-medium" tooltip={label(stage.key)}>
+                  {label(stage.key)}
+                </TruncatedText>
               </div>
               <div className="mt-2 flex items-center justify-between gap-2">
                 <span className="text-[10px] uppercase tracking-[0.14em]">

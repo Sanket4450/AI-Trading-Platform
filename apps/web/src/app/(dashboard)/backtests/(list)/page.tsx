@@ -22,6 +22,7 @@ import { PageSizeSelect } from '@/components/dashboard/page-size-select';
 import { Pagination } from '@/components/dashboard/pagination';
 import { LiveJobRefresh } from '@/components/dashboard/live-job-refresh';
 import { Badge } from '@/components/ui/badge';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import {
   Table,
   TableBody,
@@ -217,12 +218,12 @@ export default async function BacktestsPage({
             <TableHeader className="bg-card sticky top-0 z-10">
               <TableRow>
                 <TableHead>Strategy / version</TableHead>
-                <TableHead>Status</TableHead>
                 <TableHead>Mode</TableHead>
                 <TableHead>Windows</TableHead>
                 <TableHead>Dataset</TableHead>
                 <TableHead>Initial capital</TableHead>
                 <TableHead>Created</TableHead>
+                <TableHead>Status</TableHead>
                 <TableHead />
               </TableRow>
             </TableHeader>
@@ -232,13 +233,13 @@ export default async function BacktestsPage({
                   <TableCell>
                     <div className="flex items-center gap-2">
                       <Badge variant="outline">v{run.version}</Badge>
-                      <span className="text-muted-foreground max-w-48 truncate text-xs">
+                      <TruncatedText
+                        className="text-muted-foreground max-w-48 text-xs"
+                        tooltip={run.codeRef}
+                      >
                         {run.codeRef}
-                      </span>
+                      </TruncatedText>
                     </div>
-                  </TableCell>
-                  <TableCell>
-                    <StatusBadge status={run.status} />
                   </TableCell>
                   <TableCell>
                     <Badge variant="outline">{run.mode === 'suite' ? 'Suite' : 'Single'}</Badge>
@@ -259,19 +260,14 @@ export default async function BacktestsPage({
                   <TableCell className="text-muted-foreground text-xs">
                     {formatDateTime(run.createdAt)}
                   </TableCell>
+                  <TableCell>
+                    <StatusBadge status={run.status} />
+                  </TableCell>
                   <TableActions>
                     <TableActionLink
                       href={detailHref(`/backtests/${run.id}`, from)}
                       label="View run"
                     />
-                    {run.jobRunId ? (
-                      <TableActionLink
-                        href={detailHref(`/jobs/${run.jobRunId}`, from)}
-                        label="View job ledger"
-                        icon="refresh"
-                        tone="neutral"
-                      />
-                    ) : null}
                   </TableActions>
                 </TableRow>
               ))}

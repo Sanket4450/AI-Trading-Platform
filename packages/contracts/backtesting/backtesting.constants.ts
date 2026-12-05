@@ -43,6 +43,19 @@ export const BACKTEST_WINDOW_STATUSES = [
   'skipped',
 ] as const satisfies readonly BacktestWindowStatus[];
 
+/** Fill colour of one window segment in the backtest window timeline. */
+export const BACKTEST_WINDOW_STATUS_SEGMENT_CLASSES: Record<BacktestWindowStatus, string> = {
+  queued: 'bg-info/35',
+  running: 'bg-info/70',
+  completed: 'bg-success/70',
+  failed: 'bg-destructive/70',
+  skipped: 'bg-muted-foreground/30',
+};
+
+/** Ring around the window the equity chart is currently showing. */
+export const BACKTEST_WINDOW_ACTIVE_SEGMENT_CLASSES =
+  'ring-primary z-10 opacity-100 ring-2 ring-inset';
+
 export const TERMINAL_BACKTEST_RUN_STATUSES = [
   'completed',
   'failed',

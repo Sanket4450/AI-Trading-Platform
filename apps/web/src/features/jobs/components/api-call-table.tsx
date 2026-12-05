@@ -13,6 +13,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { TableActions } from '@/components/dashboard/table-actions';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import { cn } from '@/lib/utils';
 import { apiOperationLabel, apiOutcomeMeta, apiServiceLabel } from '@ai-trading/contracts';
 import { ApiCallDialog } from './api-call-dialog';
@@ -57,13 +58,19 @@ export function ApiCallTable({
                     {call.method}
                   </span>
                   <div className="min-w-0">
-                    <p className="truncate text-xs font-medium">
+                    <TruncatedText
+                      className="text-xs font-medium"
+                      tooltip={apiOperationLabel(call.operation)}
+                    >
                       {apiOperationLabel(call.operation)}
-                    </p>
-                    <p className="text-muted-foreground truncate text-[11px]">
+                    </TruncatedText>
+                    <TruncatedText
+                      className="text-muted-foreground text-[11px]"
+                      tooltip={`${apiServiceLabel(call.service)}${call.instrumentSymbol ? ` · ${call.instrumentSymbol}` : ''}`}
+                    >
                       {apiServiceLabel(call.service)}
                       {call.instrumentSymbol ? ` · ${call.instrumentSymbol}` : ''}
-                    </p>
+                    </TruncatedText>
                   </div>
                 </div>
               </TableCell>

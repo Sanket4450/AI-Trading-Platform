@@ -20,6 +20,7 @@ import { AccountMenu } from '@/components/shell/account-menu';
 import { PageMetaProvider } from '@/components/shell/page-meta';
 import { ThemeToggle } from '@/components/shell/theme-toggle';
 import { InfoTooltip } from '@/components/ui/info-tooltip';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import { MODE_EXPLANATIONS } from '@ai-trading/contracts';
 import { routeMetaFor } from '@ai-trading/contracts';
 import { cn } from '@/lib/utils';
@@ -125,12 +126,12 @@ export function AppShell({
                     <Activity className="size-4" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <h1 className="truncate text-lg font-semibold tracking-tight sm:text-xl">
-                      {title}
+                    <h1 className="min-w-0 text-lg font-semibold tracking-tight sm:text-xl">
+                      <TruncatedText tooltip={title}>{title}</TruncatedText>
                     </h1>
                     {description ? (
-                      <p className="text-muted-foreground mt-1 truncate text-xs sm:text-sm">
-                        {description}
+                      <p className="text-muted-foreground mt-1 text-xs sm:text-sm">
+                        <TruncatedText tooltip={description}>{description}</TruncatedText>
                       </p>
                     ) : null}
                   </div>

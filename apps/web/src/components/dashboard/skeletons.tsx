@@ -184,7 +184,7 @@ export function DetailHeaderSkeleton({
   metaWidth?: string;
 }) {
   return (
-    <div className="border-border/70 bg-card/40 mb-4 flex flex-wrap items-center gap-2 rounded-xl border px-2 py-2">
+    <div className="border-border/70 bg-card/95 sticky top-0 z-20 mb-4 flex flex-wrap items-center gap-2 rounded-xl border px-2 py-2 shadow-sm backdrop-blur">
       <Skeleton className="h-7 w-24 rounded-md" />
       <span className="bg-border/70 h-4 w-px" aria-hidden />
       <div className="flex flex-wrap items-center gap-1.5">

@@ -49,3 +49,16 @@ export interface BacktestWindowValidationOptions {
 export interface BacktestSingleWindowValidationOptions extends BacktestWindowValidationOptions {
   readonly preset?: BacktestSuitePreset;
 }
+
+/** A window positioned as a percentage of the shared date span for the window timeline. */
+export interface BacktestWindowTimelinePlacement {
+  readonly id: string;
+  readonly leftPct: number;
+  readonly widthPct: number;
+}
+
+export interface BacktestWindowTimelineSpan {
+  readonly fromDate: string;
+  readonly toDate: string;
+  readonly placements: readonly BacktestWindowTimelinePlacement[];
+}

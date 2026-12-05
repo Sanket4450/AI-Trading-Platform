@@ -26,7 +26,7 @@ export function DetailHeader({
   return (
     <div
       className={cn(
-        'border-border/70 bg-card/40 mb-4 flex flex-wrap items-center gap-2 rounded-xl border px-2 py-2',
+        'border-border/70 bg-card/95 sticky top-0 z-20 mb-4 flex flex-wrap items-center gap-2 rounded-xl border px-2 py-2 shadow-sm backdrop-blur',
         className,
       )}
     >

@@ -79,6 +79,7 @@ export type {
   ConfigurationDiff,
   ConfigurationSummary,
   ConfigurationVersion,
+  ConfigurationVersionReference,
 } from './configuration/configuration.types.js';
 export {
   BINDING_ROLES,
@@ -370,3 +371,4 @@ export {
   TOAST_FLAGS,
   TOAST_SUCCESS_FLAGS,
 } from './ui/ui.constants.js';
+export { signedValueTone } from './ui/ui.utils.js';

@@ -22,6 +22,7 @@ import {
 } from '@/components/dashboard/table-actions';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import {
   Table,
   TableBody,
@@ -227,8 +228,10 @@ export default async function StrategyDetailPage({
                             {label(binding.configType)} / {binding.scopeKey}
                           </TableCell>
                           <TableCell>v{binding.configVersion}</TableCell>
-                          <TableCell className="text-muted-foreground max-w-48 truncate font-mono text-xs">
-                            {binding.payloadHash}
+                          <TableCell className="text-muted-foreground max-w-48 font-mono text-xs">
+                            <TruncatedText tooltip={binding.payloadHash}>
+                              {binding.payloadHash}
+                            </TruncatedText>
                           </TableCell>
                           <TableCell className="text-muted-foreground">
                             {formatDate(binding.effectiveFrom)}

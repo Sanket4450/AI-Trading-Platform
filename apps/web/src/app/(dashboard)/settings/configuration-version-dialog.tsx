@@ -13,7 +13,6 @@ import { KeyValueGrid } from '@/components/dashboard/key-value-grid';
 import { EmptyState } from '@/components/dashboard/empty-state';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
   Dialog,
   DialogBody,
@@ -41,9 +40,11 @@ import { useBindConfiguration } from './mutations';
  */
 export function ConfigurationVersionDialog({
   version,
+  strategyVersions,
   defaultOpen = false,
 }: {
   version: ConfigurationVersion;
+  strategyVersions: { value: string; label: string }[];
   defaultOpen?: boolean;
 }) {
   const router = useRouter();
@@ -74,14 +75,6 @@ export function ConfigurationVersionDialog({
         </DialogHeader>
 
         <DialogBody className="space-y-4">
-          <div className="flex flex-wrap gap-1.5">
-            <Badge variant="outline">{label(version.configType)}</Badge>
-            <Badge variant="outline">v{version.version}</Badge>
-            <Badge variant="outline" className="font-mono text-[10px]">
-              {version.payloadHash.slice(0, 12)}…
-            </Badge>
-          </div>
-
           <KeyValueGrid
             columns={2}
             items={[
@@ -99,19 +92,15 @@ export function ConfigurationVersionDialog({
               },
               {
                 label: 'Supersedes',
-                value: version.supersedesId ? (
-                  <span className="break-all font-mono text-xs">{version.supersedesId}</span>
-                ) : (
-                  'None'
-                ),
+                value: version.supersedes
+                  ? `${label(version.supersedes.configType)} · ${version.supersedes.scopeKey} v${version.supersedes.version}`
+                  : version.supersedesId
+                    ? 'Unavailable'
+                    : 'None',
               },
               {
                 label: 'Created by',
-                value: version.createdBy ? (
-                  <span className="break-all font-mono text-xs">{version.createdBy}</span>
-                ) : (
-                  '—'
-                ),
+                value: version.createdBy ? (version.createdByName ?? 'Unknown user') : '—',
               },
             ]}
           />
@@ -137,15 +126,21 @@ export function ConfigurationVersionDialog({
                 action={bindConfiguration}
               >
                 <FormField
-                  label="Strategy version ID"
+                  label="Strategy version"
                   htmlFor={`strategyVersionId-${version.id}`}
-                  hint="Copy the UUID from the strategy detail page."
+                  hint={
+                    strategyVersions.length === 0
+                      ? 'No strategy versions are available to bind.'
+                      : 'Pick the strategy version this snapshot belongs to.'
+                  }
                 >
-                  <Input
+                  <FormSelect
                     id={`strategyVersionId-${version.id}`}
                     name="strategyVersionId"
-                    placeholder="UUID"
-                    required
+                    defaultValue={strategyVersions[0]?.value ?? ''}
+                    placeholder="Select a strategy version"
+                    disabled={strategyVersions.length === 0}
+                    options={strategyVersions}
                   />
                 </FormField>
                 <FormField label="Role" htmlFor={`role-${version.id}`}>

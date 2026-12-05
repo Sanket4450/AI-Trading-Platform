@@ -1,4 +1,11 @@
-export type StatTone = 'default' | 'success' | 'info' | 'warning' | 'danger' | 'highlight';
+export type StatTone =
+  | 'default'
+  | 'muted'
+  | 'success'
+  | 'info'
+  | 'warning'
+  | 'danger'
+  | 'highlight';
 
 export type StatGridColumns = 2 | 3 | 4 | 5;
 

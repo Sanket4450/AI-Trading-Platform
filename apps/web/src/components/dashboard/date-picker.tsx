@@ -16,6 +16,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import {
   Select,
   SelectContent,
@@ -64,7 +65,12 @@ function PickerTrigger({
         className,
       )}
     >
-      <span className={cn('truncate', !label && 'text-muted-foreground')}>{label || placeholder}</span>
+      <TruncatedText
+        className={cn(!label && 'text-muted-foreground')}
+        tooltip={label || placeholder}
+      >
+        {label || placeholder}
+      </TruncatedText>
       <CalendarIcon className="text-muted-foreground size-4 shrink-0" />
     </button>
   );

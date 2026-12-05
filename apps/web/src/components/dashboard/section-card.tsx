@@ -16,7 +16,7 @@ export function SectionCard({
   contentClassName,
   style,
 }: {
-  title: string;
+  title?: string;
   description?: React.ReactNode;
   actions?: React.ReactNode;
   toolbar?: React.ReactNode;
@@ -26,24 +26,26 @@ export function SectionCard({
   contentClassName?: string;
   style?: React.CSSProperties;
 }) {
-  const hasHeaderControls = Boolean(actions || toolbar);
+  const hasHeader = Boolean(title || description || actions || toolbar);
 
   return (
     <Card className={cn('border-border/70 bg-card/60', className)} style={style}>
-      <CardHeader className="shrink-0">
-        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-          <div className="min-w-0 space-y-1">
-            <CardTitle>{title}</CardTitle>
-            {description ? <CardDescription>{description}</CardDescription> : null}
-          </div>
-          {hasHeaderControls ? (
-            <div className="flex min-w-0 flex-wrap items-center gap-2 xl:justify-end">
-              {toolbar}
-              {actions}
+      {hasHeader ? (
+        <CardHeader className="shrink-0">
+          <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+            <div className="min-w-0 space-y-1">
+              {title ? <CardTitle>{title}</CardTitle> : null}
+              {description ? <CardDescription>{description}</CardDescription> : null}
             </div>
-          ) : null}
-        </div>
-      </CardHeader>
+            {actions || toolbar ? (
+              <div className="flex min-w-0 flex-wrap items-center gap-2 xl:justify-end">
+                {toolbar}
+                {actions}
+              </div>
+            ) : null}
+          </div>
+        </CardHeader>
+      ) : null}
       <CardContent className={contentClassName}>{children}</CardContent>
       {footer ? (
         <div className="border-border/70 border-t px-6 py-2">{footer}</div>

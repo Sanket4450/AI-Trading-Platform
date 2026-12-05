@@ -17,6 +17,7 @@ import { Pagination } from '@/components/dashboard/pagination';
 import { StatusBadge } from '@/components/dashboard/status-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import {
   Table,
   TableBody,
@@ -191,9 +192,12 @@ export default async function StrategyEvaluationsPage({
                   <TableCell>
                     <div className="flex items-center gap-2">
                       <Badge variant="outline">v{run.version}</Badge>
-                      <span className="text-muted-foreground max-w-40 truncate text-xs">
+                      <TruncatedText
+                        className="text-muted-foreground max-w-40 text-xs"
+                        tooltip={run.codeRef}
+                      >
                         {run.codeRef}
-                      </span>
+                      </TruncatedText>
                     </div>
                   </TableCell>
                   <TableCell>

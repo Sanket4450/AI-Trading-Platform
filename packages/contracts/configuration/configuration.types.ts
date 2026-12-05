@@ -1,3 +1,10 @@
+export interface ConfigurationVersionReference {
+  id: string;
+  configType: string;
+  scopeKey: string;
+  version: number;
+}
+
 export interface ConfigurationVersion {
   id: string;
   configType: string;
@@ -10,6 +17,8 @@ export interface ConfigurationVersion {
   effectiveTo: string | null;
   supersedesId: string | null;
   createdBy: string | null;
+  createdByName?: string | null;
+  supersedes?: ConfigurationVersionReference | null;
   createdAt: string;
   bindings?: {
     id: string;

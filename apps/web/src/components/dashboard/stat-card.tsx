@@ -1,4 +1,5 @@
 import { Card, CardContent } from '@/components/ui/card';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import {
   STAT_GRID_COLUMN_CLASSES,
   STAT_TONE_CLASSES,
@@ -34,9 +35,12 @@ export function StatCard({
           {value}
         </p>
         {hint ? (
-          <p className="text-muted-foreground mt-1 truncate text-[11px]" title={hint}>
+          <TruncatedText
+            className="text-muted-foreground mt-1 text-[11px]"
+            tooltip={hint}
+          >
             {hint}
-          </p>
+          </TruncatedText>
         ) : null}
       </CardContent>
     </Card>

@@ -26,6 +26,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { SelectField, type SelectOption } from '@/components/dashboard/form-select';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import { cn } from '@/lib/utils';
 import {
   atNoonDate,
@@ -252,7 +253,7 @@ export function MultiSelectFilter({
           >
             <span className="flex min-w-0 items-center gap-1.5">
               <ListFilterIcon className="text-muted-foreground size-3.5 shrink-0" />
-              <span className="truncate">{triggerLabel}</span>
+              <TruncatedText tooltip={triggerLabel}>{triggerLabel}</TruncatedText>
             </span>
             {values.length > 1 ? (
               <span className="bg-primary-soft text-primary-strong rounded-full px-1.5 py-0.5 text-[10px] font-medium">
@@ -333,7 +334,7 @@ function DateFilterTrigger({
       )}
     >
       <CalendarIcon className="text-muted-foreground size-3.5 shrink-0" />
-      <span className="truncate">{label}</span>
+      <TruncatedText tooltip={label}>{label}</TruncatedText>
       <ChevronDownIcon className="text-muted-foreground size-3.5 shrink-0" />
     </Button>
   );

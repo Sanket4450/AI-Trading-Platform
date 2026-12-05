@@ -1,4 +1,5 @@
 import { KEY_VALUE_COLUMN_CLASSES } from '@ai-trading/contracts';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import { cn } from '@/lib/utils';
 
 export interface KeyValueItem {
@@ -22,8 +23,12 @@ export function KeyValueGrid({
       {items.map((item) => (
         <div key={item.label} className="min-w-0">
           <dt className="text-muted-foreground text-xs">{item.label}</dt>
-          <dd className="mt-0.5 break-words" title={item.title}>
-            {item.value}
+          <dd className="mt-0.5 min-w-0" title={item.title}>
+            {typeof item.value === 'string' || typeof item.value === 'number' ? (
+              <TruncatedText tooltip={String(item.value)}>{item.value}</TruncatedText>
+            ) : (
+              <div className="break-words">{item.value}</div>
+            )}
           </dd>
         </div>
       ))}

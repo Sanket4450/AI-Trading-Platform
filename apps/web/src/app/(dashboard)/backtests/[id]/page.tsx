@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { AlertTriangle, FlaskConical, LineChart as LineChartIcon } from 'lucide-react';
+import { Activity, LineChart as LineChartIcon } from 'lucide-react';
 import { apiFetch, getSession } from '@/lib/api';
 import type { Paginated } from '@ai-trading/contracts';
 import {
@@ -14,6 +14,8 @@ import {
   label,
   readLimit,
   readOffset,
+  signedValueTone,
+  STAT_TONE_CLASSES,
 } from '@ai-trading/contracts';
 import {
   backtestMetricUnit,
@@ -47,6 +49,7 @@ import { JsonBlock } from '@/components/dashboard/json-block';
 import { LiveJobRefresh } from '@/components/dashboard/live-job-refresh';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { InfoTooltip } from '@/components/ui/info-tooltip';
 import {
   Table,
   TableBody,
@@ -57,6 +60,7 @@ import {
 } from '@/components/ui/table';
 import { BacktestTabs, type BacktestTab } from '@/features/backtesting/components/backtest-tabs';
 import { BacktestEquityChart } from '@/features/backtesting/components/backtest-equity-chart';
+import { BacktestWindowTimeline } from '@/features/backtesting/components/backtest-window-timeline';
 import { CancelBacktestDialog } from './cancel-backtest-dialog';
 import { PromotionConfirmDialog } from './promotion-confirm-dialog';
 
@@ -182,7 +186,6 @@ export default async function BacktestDetailPage({
   );
   const errorMessage =
     typeof run.error?.message === 'string' ? run.error.message : 'The run failed';
-  const universeBasis = run.universeSnapshot?.basis ?? 'current_constituents';
   const exclusions = run.windows.flatMap((window) =>
     (window.parameters.instrumentExclusions ?? []).map((exclusion) => ({
       ...exclusion,
@@ -216,27 +219,23 @@ export default async function BacktestDetailPage({
           </>
         }
         meta={`${run.datasetFrom} → ${run.datasetTo}`}
-        links={
-          run.jobRunId
-            ? [{ href: `/jobs/${run.jobRunId}`, label: 'Open job ledger for the stage rail' }]
-            : []
-        }
         actions={
           <>
             {isAdmin && isActive ? <CancelBacktestDialog run={run} returnUrl={returnUrl} /> : null}
+            {run.jobRunId ? (
+              <InfoTooltip content="Open the worker job run that executed this backtest">
+                <Button asChild variant="outline" size="sm">
+                  <Link href={`/jobs/${run.jobRunId}`}>
+                    <Activity className="size-4" />
+                    Job ledger
+                  </Link>
+                </Button>
+              </InfoTooltip>
+            ) : null}
             <TableRefreshButton label="Refresh run" />
           </>
         }
       />
-
-      <div className="border-info/30 bg-info-soft text-info mb-4 flex items-start gap-2 rounded-lg border px-3 py-2 text-xs">
-        <FlaskConical className="mt-0.5 size-4 shrink-0" />
-        <p>
-          R4 historical replay with simulated fills, costs and slippage. No order route exists and
-          no broker write was made. Every window is an independent equity path from the same initial
-          capital.
-        </p>
-      </div>
 
       <SectionCard
         title={`${run.strategyCode} ${run.mode} · ${run.datasetFrom} → ${run.datasetTo}`}
@@ -263,38 +262,28 @@ export default async function BacktestDetailPage({
             { label: 'Finished', value: formatDateTime(run.finishedAt) },
             {
               label: 'Parameter config',
-              value: `v${run.configurations.parameters.version} · ${run.configurations.parameters.payloadHash.slice(0, 12)}…`,
+              value: `v${run.configurations.parameters.version} · ${run.configurations.parameters.payloadHash}`,
             },
             {
               label: 'Risk config',
               value: run.configurations.risk
-                ? `v${run.configurations.risk.version} · ${run.configurations.risk.payloadHash.slice(0, 12)}…`
+                ? `v${run.configurations.risk.version} · ${run.configurations.risk.payloadHash}`
                 : 'Missing',
             },
             {
               label: 'Cost config',
               value: run.configurations.cost
-                ? `v${run.configurations.cost.version} · ${run.configurations.cost.payloadHash.slice(0, 12)}…`
+                ? `v${run.configurations.cost.version} · ${run.configurations.cost.payloadHash}`
                 : 'Missing',
             },
             {
               label: 'Slippage config',
               value: run.configurations.slippage
-                ? `v${run.configurations.slippage.version} · ${run.configurations.slippage.payloadHash.slice(0, 12)}…`
+                ? `v${run.configurations.slippage.version} · ${run.configurations.slippage.payloadHash}`
                 : 'Missing',
             },
           ]}
         />
-        <div className="border-warning/30 bg-warning-soft text-warning-strong mt-3 flex items-start gap-2 rounded-lg border px-3 py-2 text-xs">
-          <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-          <p>
-            <span className="font-medium">Universe basis: {universeBasis}</span> ·{' '}
-            {run.universeSnapshot?.instrumentCount ?? 0} instruments with{' '}
-            {run.universeSnapshot?.marketSymbol ?? 'the market index'}. A point-in-time NIFTY 50
-            snapshot does not exist, so the historical-constituents promotion gate is blocked until
-            an admin waives it with a note.
-          </p>
-        </div>
         {run.error ? (
           <div className="border-destructive/30 bg-destructive-soft text-destructive mt-3 rounded-lg border p-2 text-xs">
             {errorMessage}
@@ -314,49 +303,43 @@ export default async function BacktestDetailPage({
               label="Holdout trades"
               value={metricText(holdout, 'trade_count')}
               hint={holdout ? 'Closed round trips' : 'No holdout window in this run'}
-              tone="info"
             />
             <StatCard
               label="Holdout expectancy"
               value={metricText(holdout, 'net_expectancy')}
               hint="Net P&L per trade after costs"
-              tone="success"
+              tone={signedValueTone(metricValue(holdout, 'net_expectancy'))}
             />
             <StatCard
               label="Holdout profit factor"
               value={metricText(holdout, 'profit_factor')}
               hint="Absent when there is no losing trade"
-              tone="highlight"
             />
             <StatCard
               label="Holdout max drawdown"
               value={metricText(holdout, 'max_drawdown_pct')}
               hint="Peak to trough"
-              tone="danger"
             />
             <StatCard
               label="Validation trades"
               value={metricText(validation, 'trade_count')}
               hint={validation ? 'Closed round trips' : 'No validation window'}
-              tone="info"
             />
             <StatCard
               label="Validation expectancy"
               value={metricText(validation, 'net_expectancy')}
               hint="Net P&L per trade after costs"
-              tone="success"
+              tone={signedValueTone(metricValue(validation, 'net_expectancy'))}
             />
             <StatCard
               label="Validation profit factor"
               value={metricText(validation, 'profit_factor')}
               hint="Absent when there is no losing trade"
-              tone="highlight"
             />
             <StatCard
               label="Validation max drawdown"
               value={metricText(validation, 'max_drawdown_pct')}
               hint="Peak to trough"
-              tone="danger"
             />
             <StatCard
               label="Run net P&L"
@@ -365,7 +348,7 @@ export default async function BacktestDetailPage({
                 backtestMetricUnit('net_pnl'),
               )}
               hint="Base windows pooled; overlapping windows excluded"
-              tone="success"
+              tone={signedValueTone(run.summaryMetrics.net_pnl)}
             />
             <StatCard
               label="Fill rate"
@@ -374,7 +357,6 @@ export default async function BacktestDetailPage({
                 backtestMetricUnit('fill_rate'),
               )}
               hint="Entry fills / entry attempts"
-              tone="info"
             />
             <StatCard
               label="Slippage cost"
@@ -383,7 +365,6 @@ export default async function BacktestDetailPage({
                 backtestMetricUnit('slippage_cost'),
               )}
               hint="Adverse ticks × quantity"
-              tone="warning"
             />
             <StatCard
               label="Total costs"
@@ -392,39 +373,17 @@ export default async function BacktestDetailPage({
                 backtestMetricUnit('total_costs'),
               )}
               hint="Brokerage, STT, exchange, stamp and GST"
-              tone="default"
             />
           </StatGrid>
 
-          <SectionCard
-            className="mt-4"
-            title={`Equity · ${chartWindow ? label(chartWindow.windowType) : 'No window'}`}
-            description={
-              chartWindow
-                ? `${chartWindow.fromDate} → ${chartWindow.toDate} · ${chartWindow.status}`
-                : 'This run has no stored windows.'
-            }
-            toolbar={
-              run.windows.length > 1 ? (
-                <div className="flex flex-wrap items-center gap-1">
-                  {run.windows.map((window) => (
-                    <Link
-                      key={window.id}
-                      href={chartHref(window.id)}
-                      scroll={false}
-                      className={
-                        window.id === chartWindow?.id
-                          ? 'bg-primary-soft text-primary-strong border-primary/30 rounded-md border px-2 py-1 text-[11px]'
-                          : 'text-muted-foreground hover:bg-muted rounded-md px-2 py-1 text-[11px]'
-                      }
-                    >
-                      {label(window.windowType)}
-                    </Link>
-                  ))}
-                </div>
-              ) : undefined
-            }
-          >
+          <SectionCard className="mt-4">
+            {run.windows.length > 0 ? (
+              <BacktestWindowTimeline
+                windows={run.windows}
+                activeWindowId={chartWindow?.id ?? null}
+                hrefFor={chartHref}
+              />
+            ) : null}
             <BacktestEquityChart
               points={equity.map((point) => ({
                 curveDate: point.curveDate,
@@ -442,21 +401,28 @@ export default async function BacktestDetailPage({
             <TableSummary
               items={[
                 {
-                  label: 'Windows',
-                  value: formatNumber(run.windows.length),
-                  hint: 'Independent equity paths',
-                },
-                {
                   label: 'Completed',
-                  value: formatNumber(run.windowsCompleted ?? 0),
+                  value: formatNumber(
+                    run.windows.filter((window) => window.status === 'completed').length,
+                  ),
                   hint: 'Every trading day advanced',
                   tone: 'success',
                 },
                 {
-                  label: 'Skipped / failed',
-                  value: `${formatNumber(run.windows.filter((window) => window.status === 'skipped').length)} / ${formatNumber(run.windows.filter((window) => window.status === 'failed').length)}`,
+                  label: 'Skipped',
+                  value: formatNumber(
+                    run.windows.filter((window) => window.status === 'skipped').length,
+                  ),
                   hint: 'Readable with the reason',
-                  tone: 'warning',
+                  tone: 'muted',
+                },
+                {
+                  label: 'Failed',
+                  value: formatNumber(
+                    run.windows.filter((window) => window.status === 'failed').length,
+                  ),
+                  hint: 'Readable with the reason',
+                  tone: 'danger',
                 },
               ]}
             />
@@ -493,7 +459,13 @@ export default async function BacktestDetailPage({
                       <StatusBadge status={window.status} />
                     </TableCell>
                     <TableCell>{metricText(window, 'trade_count')}</TableCell>
-                    <TableCell>{metricText(window, 'net_expectancy')}</TableCell>
+                    <TableCell
+                      className={
+                        STAT_TONE_CLASSES[signedValueTone(metricValue(window, 'net_expectancy'))]
+                      }
+                    >
+                      {metricText(window, 'net_expectancy')}
+                    </TableCell>
                     <TableCell>{metricText(window, 'profit_factor')}</TableCell>
                     <TableCell>{metricText(window, 'max_drawdown_pct')}</TableCell>
                     <TableCell>
@@ -589,7 +561,7 @@ export default async function BacktestDetailPage({
                   <TableHead>Exit price</TableHead>
                   <TableHead>Gross P&amp;L</TableHead>
                   <TableHead>Costs</TableHead>
-                  <TableHead>Stop</TableHead>
+                  <TableHead>SL</TableHead>
                   <TableHead>Target</TableHead>
                   <TableHead>Exit reason</TableHead>
                 </TableRow>
@@ -610,7 +582,9 @@ export default async function BacktestDetailPage({
                     <TableCell>{formatNumber(trade.quantity)}</TableCell>
                     <TableCell>{formatNumber(trade.entryPrice)}</TableCell>
                     <TableCell>{formatNumber(trade.exitPrice)}</TableCell>
-                    <TableCell>{formatMoney(trade.grossPnl)}</TableCell>
+                    <TableCell className={STAT_TONE_CLASSES[signedValueTone(trade.grossPnl)]}>
+                      {formatMoney(trade.grossPnl)}
+                    </TableCell>
                     <TableCell>{formatMoney(trade.costsTotal)}</TableCell>
                     <TableCell>{formatNumber(trade.initialStop)}</TableCell>
                     <TableCell>{formatNumber(trade.target)}</TableCell>
@@ -947,12 +921,6 @@ export default async function BacktestDetailPage({
           </SectionCard>
         </div>
       ) : null}
-
-      <div className="mt-6 flex justify-end">
-        <Button asChild variant="outline" size="sm">
-          <Link href={back.href}>Back to backtests</Link>
-        </Button>
-      </div>
     </div>
   );
 }

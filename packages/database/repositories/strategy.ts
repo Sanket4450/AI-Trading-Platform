@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, gt, ilike, inArray, isNull, lte, or, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { uuidv7 } from 'uuidv7';
 import { db } from '../client.js';
 import {
@@ -10,6 +11,7 @@ import {
   strategyConfigBindings,
   strategyVersions,
   tradingSessions,
+  users,
 } from '../schema/index.js';
 
 function strategyConditions(search?: string) {
@@ -289,10 +291,31 @@ export async function getConfigurationSummary(filters: {
 }
 
 export async function getConfigurationVersion(id: string) {
-  const version = (
-    await db.select().from(configurationVersions).where(eq(configurationVersions.id, id)).limit(1)
+  const superseded = alias(configurationVersions, 'superseded_configuration');
+  const row = (
+    await db
+      .select({
+        version: configurationVersions,
+        createdByName: users.displayName,
+        supersedesConfigType: superseded.configType,
+        supersedesScopeKey: superseded.scopeKey,
+        supersedesVersion: superseded.version,
+      })
+      .from(configurationVersions)
+      .leftJoin(users, eq(users.id, configurationVersions.createdBy))
+      .leftJoin(superseded, eq(superseded.id, configurationVersions.supersedesId))
+      .where(eq(configurationVersions.id, id))
+      .limit(1)
   )[0];
-  if (!version) return null;
+  if (!row) return null;
+
+  const {
+    version,
+    createdByName,
+    supersedesConfigType,
+    supersedesScopeKey,
+    supersedesVersion,
+  } = row;
 
   const bindings = await db
     .select({
@@ -308,7 +331,23 @@ export async function getConfigurationVersion(id: string) {
     .innerJoin(strategies, eq(strategies.id, strategyVersions.strategyId))
     .where(eq(strategyConfigBindings.configurationVersionId, id));
 
-  return { ...version, bindings };
+  return {
+    ...version,
+    createdByName,
+    supersedes:
+      version.supersedesId &&
+      supersedesConfigType !== null &&
+      supersedesScopeKey !== null &&
+      supersedesVersion !== null
+        ? {
+            id: version.supersedesId,
+            configType: supersedesConfigType,
+            scopeKey: supersedesScopeKey,
+            version: Number(supersedesVersion),
+          }
+        : null,
+    bindings,
+  };
 }
 
 export async function createConfigurationVersion(values: {

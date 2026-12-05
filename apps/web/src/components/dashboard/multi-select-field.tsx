@@ -5,6 +5,7 @@ import { Check, ChevronDown, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import { cn } from '@/lib/utils';
 
 import type { MultiSelectOption } from '@ai-trading/contracts';
@@ -76,7 +77,10 @@ export function MultiSelectField({
             variant="outline"
             className="text-foreground h-8 w-full justify-between px-2.5 font-normal"
           >
-            <span className="min-w-0 flex-1 truncate text-left">
+            <TruncatedText
+              className="flex-1 text-left"
+              tooltip={selectedLabels.length === 0 ? placeholder : selectedLabels.join(' · ')}
+            >
               {selectedLabels.length === 0 ? (
                 <span className="text-muted-foreground">{placeholder}</span>
               ) : selectedLabels.length <= 2 ? (
@@ -84,7 +88,7 @@ export function MultiSelectField({
               ) : (
                 `${selectedLabels.slice(0, 2).join(' · ')} +${selectedLabels.length - 2}`
               )}
-            </span>
+            </TruncatedText>
             <ChevronDown className="text-muted-foreground size-4 shrink-0" />
           </Button>
         </PopoverTrigger>
@@ -141,14 +145,16 @@ export function MultiSelectField({
                       {isSelected ? <Check className="size-3" /> : null}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-xs font-medium">{option.label}</span>
+                      <TruncatedText className="text-xs font-medium" tooltip={option.label}>
+                        {option.label}
+                      </TruncatedText>
                       {option.description ? (
-                        <span
-                          className="text-muted-foreground block truncate text-[11px]"
-                          title={option.description}
+                        <TruncatedText
+                          className="text-muted-foreground text-[11px]"
+                          tooltip={option.description}
                         >
                           {option.description}
-                        </span>
+                        </TruncatedText>
                       ) : null}
                     </span>
                     {option.hint ? (

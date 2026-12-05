@@ -22,6 +22,7 @@ import { InstrumentRowActions } from '../instrument-actions';
 import { FilterSelect, SearchFilter, TableFilters } from '@/components/dashboard/table-filters';
 import { detailHref, originHref } from '@ai-trading/contracts';
 import { Badge } from '@/components/ui/badge';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import {
   Table,
   TableBody,
@@ -155,7 +156,12 @@ export default async function InstrumentsPage({ searchParams }: { searchParams: 
                   <TableRow key={row.instrumentId}>
                     <TableCell>
                       <p className="font-medium">{row.symbol}</p>
-                      <p className="text-muted-foreground max-w-52 truncate text-xs">{row.name}</p>
+                      <TruncatedText
+                        className="text-muted-foreground max-w-52 text-xs"
+                        tooltip={row.name}
+                      >
+                        {row.name}
+                      </TruncatedText>
                       <p className="text-muted-foreground text-[10px]">
                         {label(row.segment)} · tick {formatNumber(row.tickSize)}
                       </p>

@@ -6,6 +6,8 @@ import type {
   ConfigurationVersion,
   Paginated,
   ProviderStatus,
+  Strategy,
+  StrategyDetail,
   SystemSetting,
 } from '@ai-trading/contracts';
 import { readLimit, readOffset } from '@ai-trading/contracts';
@@ -22,6 +24,7 @@ import { PageSizeSelect } from '@/components/dashboard/page-size-select';
 import { Pagination } from '@/components/dashboard/pagination';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import {
   Table,
   TableBody,
@@ -33,6 +36,21 @@ import {
 import { ConfigurationVersionDialog } from './configuration-version-dialog';
 import { CreateConfigurationDialog } from './create-configuration-dialog';
 import { SettingEditor } from './setting-editor';
+
+async function strategyVersionOptions() {
+  const strategies = await apiFetch<Paginated<Strategy>>('/strategies?limit=100');
+  const details = await Promise.all(
+    strategies.items.map((strategy) => apiFetch<StrategyDetail>(`/strategies/${strategy.id}`)),
+  );
+  return details
+    .flatMap((strategy) =>
+      strategy.versions.map((version) => ({
+        value: version.id,
+        label: `${strategy.code} v${version.version} · ${version.status}`,
+      })),
+    )
+    .sort((left, right) => left.label.localeCompare(right.label));
+}
 
 export default async function SettingsPage({
   searchParams,
@@ -59,14 +77,21 @@ export default async function SettingsPage({
     ? apiFetch<ConfigurationVersion>(`/configuration/${params.version}`).catch(() => null)
     : Promise.resolve(null);
 
-  const [settings, provider, versionsPage, summary, versionDetail] = await Promise.all([
-    apiFetch<SystemSetting[]>('/settings'),
-    apiFetch<ProviderStatus>('/settings/provider'),
-    apiFetch<Paginated<ConfigurationVersion>>(`/configuration?${configQuery.toString()}`),
-    apiFetch<ConfigurationSummary>(`/configuration/summary?${configQuery.toString()}`),
-    selectedVersion,
-  ]);
+  const [settings, provider, versionsPage, summary, versionDetail, allVersionsPage, strategyVersions] =
+    await Promise.all([
+      apiFetch<SystemSetting[]>('/settings'),
+      apiFetch<ProviderStatus>('/settings/provider'),
+      apiFetch<Paginated<ConfigurationVersion>>(`/configuration?${configQuery.toString()}`),
+      apiFetch<ConfigurationSummary>(`/configuration/summary?${configQuery.toString()}`),
+      selectedVersion,
+      apiFetch<Paginated<ConfigurationVersion>>('/configuration?limit=100'),
+      params.version ? strategyVersionOptions() : Promise.resolve([]),
+    ]);
   const versions = versionsPage.items;
+  const supersedesOptions = allVersionsPage.items.map((version) => ({
+    value: version.id,
+    label: `${label(version.configType)} · ${version.scopeKey} v${version.version}`,
+  }));
 
   function versionHref(id: string) {
     const query = new URLSearchParams();
@@ -85,6 +110,7 @@ export default async function SettingsPage({
       defaultConfigType={params.configType ?? 'strategy'}
       defaultScopeKey={params.scopeKey ?? 'orb-15m'}
       nowLocal={nowLocal}
+      supersedesOptions={supersedesOptions}
     />
   );
 
@@ -218,8 +244,10 @@ export default async function SettingsPage({
                   </TableCell>
                   <TableCell className="font-medium">{version.scopeKey}</TableCell>
                   <TableCell>v{version.version}</TableCell>
-                  <TableCell className="text-muted-foreground max-w-48 truncate font-mono text-xs">
-                    {version.payloadHash}
+                  <TableCell className="text-muted-foreground max-w-48 font-mono text-xs">
+                    <TruncatedText tooltip={version.payloadHash}>
+                      {version.payloadHash}
+                    </TruncatedText>
                   </TableCell>
                   <TableCell className="text-muted-foreground">
                     {formatDate(version.effectiveFrom)}
@@ -242,7 +270,13 @@ export default async function SettingsPage({
         )}
       </SectionCard>
 
-      {versionDetail ? <ConfigurationVersionDialog version={versionDetail} defaultOpen /> : null}
+      {versionDetail ? (
+        <ConfigurationVersionDialog
+          version={versionDetail}
+          strategyVersions={strategyVersions}
+          defaultOpen
+        />
+      ) : null}
 
       <div className="mt-6">
         <h2 className="text-sm font-semibold tracking-tight">System settings</h2>

@@ -1,4 +1,5 @@
 import { STAT_TONE_CLASSES, type StatTone } from '@ai-trading/contracts';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import { cn } from '@/lib/utils';
 
 export interface TableSummaryItem {
@@ -28,12 +29,21 @@ export function TableSummary({
           </dt>
           <dd
             className={cn(
-              'truncate text-sm font-semibold leading-tight tracking-tight',
+              'min-w-0 text-sm font-semibold leading-tight tracking-tight',
               STAT_TONE_CLASSES[item.tone ?? 'default'],
             )}
-            title={item.hint}
           >
-            {item.value}
+            <TruncatedText
+              tooltip={
+                typeof item.value === 'string'
+                  ? item.hint
+                    ? `${item.value} · ${item.hint}`
+                    : item.value
+                  : item.hint
+              }
+            >
+              {item.value}
+            </TruncatedText>
           </dd>
         </div>
       ))}

@@ -2,6 +2,7 @@ import type { StatGridColumns, StatTone, TableActionTone } from './ui.types.js';
 
 export const STAT_TONE_CLASSES: Record<StatTone, string> = {
   default: 'text-foreground',
+  muted: 'text-muted-foreground',
   success: 'text-success',
   info: 'text-info',
   warning: 'text-warning-strong',
@@ -34,6 +35,7 @@ export const BADGE_TONE_CLASSES: Record<string, string> = {
   healthy: 'border-success/30 bg-success-soft text-success',
   ok: 'border-success/30 bg-success-soft text-success',
   complete: 'border-success/30 bg-success-soft text-success',
+  completed: 'border-success/30 bg-success-soft text-success',
   succeeded: 'border-success/30 bg-success-soft text-success',
   fetched: 'border-success/30 bg-success-soft text-success',
   active: 'border-success/30 bg-success-soft text-success',

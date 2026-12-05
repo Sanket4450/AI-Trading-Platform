@@ -15,10 +15,12 @@ export function CreateConfigurationDialog({
   defaultConfigType,
   defaultScopeKey,
   nowLocal,
+  supersedesOptions,
 }: {
   defaultConfigType: string;
   defaultScopeKey: string;
   nowLocal: string;
+  supersedesOptions: { value: string; label: string }[];
 }) {
   const action = useCreateConfiguration();
 
@@ -67,8 +69,16 @@ export function CreateConfigurationDialog({
             placeholder="Open ended"
           />
         </FormField>
-        <FormField label="Supersedes" htmlFor="supersedesId" hint="Optional configuration UUID.">
-          <Input id="supersedesId" name="supersedesId" placeholder="Optional UUID" />
+        <FormField
+          label="Supersedes"
+          htmlFor="supersedesId"
+          hint="Optional earlier version this one replaces."
+        >
+          <FormSelect
+            id="supersedesId"
+            name="supersedesId"
+            options={[{ value: '', label: 'None' }, ...supersedesOptions]}
+          />
         </FormField>
       </div>
       <FormField label="Payload (JSON)" htmlFor="payload">

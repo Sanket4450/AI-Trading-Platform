@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BACKTEST_SUITE_PRESET,
   BACKTEST_SUITE_VERSION,
+  placeBacktestWindowTimeline,
   planSingleWindow,
   planSuiteWindows,
   planWalkForwardWindows,
@@ -82,6 +83,34 @@ describe('backtest suite preset', () => {
 
   it('uses the default preset when none is supplied', () => {
     expect(planSuiteWindows(BACKTEST_SUITE_PRESET)).toEqual(windows);
+  });
+});
+
+describe('window timeline placement', () => {
+  const windows = planSuiteWindows().map((window, index) => ({
+    ...window,
+    id: `w${index}`,
+  }));
+
+  it('spans the earliest start to the latest end', () => {
+    const span = placeBacktestWindowTimeline(windows);
+    expect(span).not.toBeNull();
+    expect(span?.fromDate).toBe('2022-01-01');
+    expect(span?.toDate).toBe('2026-09-30');
+    expect(span?.placements).toHaveLength(windows.length);
+  });
+
+  it('anchors the first segment at the left edge and keeps every segment inside the track', () => {
+    const span = placeBacktestWindowTimeline(windows);
+    expect(span?.placements[0]?.leftPct).toBe(0);
+    for (const placement of span?.placements ?? []) {
+      expect(placement.widthPct).toBeGreaterThan(0);
+      expect(placement.leftPct + placement.widthPct).toBeLessThanOrEqual(100.0001);
+    }
+  });
+
+  it('returns null when there are no windows', () => {
+    expect(placeBacktestWindowTimeline([])).toBeNull();
   });
 });
 

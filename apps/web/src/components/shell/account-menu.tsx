@@ -13,6 +13,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { SignOutButton } from '@/components/shell/sign-out-button';
+import { TruncatedText } from '@/components/ui/truncated-text';
 import { label, userInitials } from '@ai-trading/contracts';
 import { cn } from '@/lib/utils';
 import type { SessionUser } from '@ai-trading/contracts';
@@ -21,7 +22,9 @@ function AccountRow({ term, value }: { term: string; value: string }) {
   return (
     <div className="flex items-center justify-between gap-4 py-2">
       <dt className="text-muted-foreground text-xs uppercase tracking-wide">{term}</dt>
-      <dd className="truncate text-sm font-medium">{value}</dd>
+      <dd className="min-w-0 text-sm font-medium">
+        <TruncatedText tooltip={value}>{value}</TruncatedText>
+      </dd>
     </div>
   );
 }
