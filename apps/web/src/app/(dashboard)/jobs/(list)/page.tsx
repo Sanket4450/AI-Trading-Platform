@@ -51,7 +51,7 @@ export default async function JobsPage({
   });
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="flex h-full min-h-0 flex-col pt-6">
       <TableCard
         summary={
           <TableSummary

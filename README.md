@@ -55,13 +55,13 @@ pnpm ports      # inspect listeners on 3000/8000
 pnpm dev:stop   # stop stale listeners on 3000/8000
 ```
 
-## R2 research dashboard
+## Research dashboard
 
 The R2 research cockpit keeps the R1 routes and adds the instrument catalog and its drill-downs:
 `/instruments`, `/instruments/[id]`, the coverage day detail, `/issues`, `/api-calls` and the
 instrument/provider issue dialogs. Backfill and job plans are rendered by `/jobs/[id]`. Sign in with
 the operator created by `pnpm db:seed`.
-The API and worker accept `offline` or `research` and refuse `backtesting`, `paper` and `live`.
+The API and worker accept `offline`, `research` and `backtesting` and refuse `paper` and `live`.
 
 R2 adds Upstox V3 historical ingestion, a persisted per-instrument fetch/data status, strict coverage,
 20 active quality rules, month-chunked backfills, a Redis-backed provider budget, a job ledger with
@@ -72,9 +72,17 @@ operator runs an evaluation from `/strategies/[id]`, watches the `strategy-evalu
 and reviews signals and the instrument-day "why no trade" ledger under `/strategies/[id]/evaluations`.
 R3 writes research signals only; it sends no order and writes no fill, position or trade cost.
 
+R4 adds shared backtesting and simulated execution. From `/backtests` the operator creates a single
+or suite run with pinned parameter, risk, cost and slippage configuration, watches
+`backtest-execution`, and reviews eleven suite windows, simulated trades and unfilled intents, the
+equity/drawdown curve, metrics and the promotion-gate panel. The engine reuses the R3 ORB session
+book; only the execution port differs. R4 sends no order and writes no live position. See
+`docs/operations/backtesting.md`.
+
 ## Guardrails
 
-- `TRADING_MODE` defaults to `offline`; the R2 example sets `research`.
+- `TRADING_MODE` defaults to `offline`; the example sets `research`, and backtests run in
+  `offline`, `research` or `backtesting`.
 - Live trading is gated by R6–R8 and is never enabled by a local default.
 - Never commit `.env`.
 - Strategies may not import broker adapters or send orders directly.
@@ -83,9 +91,10 @@ R3 writes research signals only; it sends no order and writes no fill, position 
 - A successful HTTP fetch is never displayed as complete; only strict coverage can.
 
 See `docs/operations/r2-runbook.md`, `docs/operations/system-issues.md` and
-`docs/operations/catalog-status.md` for the R2 operating model.
+`docs/operations/catalog-status.md` for the R2 operating model, and
+`docs/operations/backtesting.md` for the R4 suite, fill, cost, promotion and limitation runbook.
 
 See `context/` for the architecture, strategy, risk, execution and backtesting specifications.
-`context/current-implementation.md` is the as-built R1/R2/R3 snapshot. See
+`context/current-implementation.md` is the as-built R1–R4 snapshot. See
 `context/monorepo-setup-plan.html` for the full setup plan and
 `context/development-commands.html` for the searchable command deck.

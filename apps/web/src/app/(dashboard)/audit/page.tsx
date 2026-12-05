@@ -64,7 +64,7 @@ export default async function AuditPage({
   const hasFilters = Boolean(params.search || params.from || params.to);
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="flex h-full min-h-0 flex-col pt-6">
       <TableCard
         summary={
           <TableSummary

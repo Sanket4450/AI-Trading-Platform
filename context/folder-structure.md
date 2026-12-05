@@ -26,7 +26,7 @@ ai-trading-system/
 │   │       │   ├── audit/                     # implemented
 │   │       │   ├── issues/                    # implemented
 │   │       │   ├── jobs/                      # implemented
-│   │       │   ├── backtesting/               # placeholder (.gitkeep)
+│   │       │   ├── backtesting/               # implemented (R4 list, detail, charts, promotion)
 │   │       │   ├── performance/               # placeholder
 │   │       │   ├── risk-management/           # placeholder
 │   │       │   ├── strategies/                # placeholder
@@ -83,10 +83,10 @@ ai-trading-system/
 │
 ├── packages/
 │   ├── adapters/                    # read-only Upstox V3, error classification, rate limiter
-│   ├── backtesting/                 # R4 placeholder
+│   ├── backtesting/                 # simulated execution port; re-exports contracts/backtesting
 │   ├── configuration/               # env validation, JSON schema, config hashing
 │   ├── database/                    # Drizzle schema, migrations, repositories, seed, verify
-│   │   ├── migrations/              # 0000–0019
+│   │   ├── migrations/              # 0000–0028
 │   │   ├── repositories/
 │   │   ├── schema/
 │   │   ├── fixtures/nse.ts
@@ -135,9 +135,8 @@ ai-trading-system/
   `@ai-trading/*`.
 - The active API modules are the eleven listed above. The placeholder modules keep their controllers
   and tables for later releases but are not imported into `AppModule`.
-- The worker registers only `HistoricalDataModule` and `MaintenanceModule`. The other worker folders
-  are placeholders for R4/R5.
-- The dashboard's feature folders for backtesting, performance, risk, strategies, system settings
-  and trading contain only `.gitkeep` files; the strategy and account screens are built directly
-  under `app/`.
+- The worker registers the historical-data, maintenance, strategy-evaluation and backtest-execution
+  modules. The remaining worker folders are placeholders for R5+.
+- The dashboard feature folder `backtesting/` is implemented. The performance, risk-management,
+  system-settings and trading folders remain placeholders for later releases.
 - There is one Git repository at the root. Do not add nested `.gitignore` files.

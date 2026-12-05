@@ -18,6 +18,7 @@ import {
   STAT_TONE_CLASSES,
 } from '@ai-trading/contracts';
 import {
+  backtestLabel,
   backtestMetricUnit,
   formatBacktestMetricValue,
   type BacktestEquityPoint,
@@ -201,7 +202,7 @@ export default async function BacktestDetailPage({
   }
 
   return (
-    <div>
+    <div className="pt-6">
       <PageMeta
         title={`${run.strategyCode} v${run.version} · Backtest`}
         description="Simulated fills, equity, trades, intents and promotion gates for this research run."
@@ -588,7 +589,7 @@ export default async function BacktestDetailPage({
                     <TableCell>{formatMoney(trade.costsTotal)}</TableCell>
                     <TableCell>{formatNumber(trade.initialStop)}</TableCell>
                     <TableCell>{formatNumber(trade.target)}</TableCell>
-                    <TableCell>{label(trade.exitReason)}</TableCell>
+                    <TableCell>{backtestLabel(trade.exitReason)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -643,7 +644,7 @@ export default async function BacktestDetailPage({
                 options={[
                   { value: '', label: 'Any type' },
                   { value: 'entry', label: 'Entry' },
-                  { value: 'stop', label: 'Stop' },
+                  { value: 'stop', label: 'SL' },
                   { value: 'target', label: 'Target' },
                   { value: 'eod', label: 'EOD' },
                 ]}
@@ -697,7 +698,7 @@ export default async function BacktestDetailPage({
                       {formatDate(intent.requestedAt)} {formatClock(intent.requestedAt)}
                     </TableCell>
                     <TableCell>
-                      <Badge variant="outline">{label(intent.intentType)}</Badge>
+                      <Badge variant="outline">{backtestLabel(intent.intentType)}</Badge>
                     </TableCell>
                     <TableCell>{formatNumber(intent.limitPrice)}</TableCell>
                     <TableCell>{formatNumber(intent.quantity)}</TableCell>

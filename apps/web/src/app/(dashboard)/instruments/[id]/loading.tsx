@@ -12,7 +12,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 export default function Loading() {
   return (
-    <div aria-busy="true" aria-live="polite">
+    <div className="pt-6" aria-busy="true" aria-live="polite">
       <DetailHeaderSkeleton badges={3} actions={2} metaWidth="w-56" />
       <StatGridSkeleton count={4} />
 

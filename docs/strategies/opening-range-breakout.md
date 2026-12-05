@@ -28,8 +28,8 @@ database and the assumptions R3 makes.
 | End-of-day exit | `eodExitTime` | `15:15` |
 | Market instrument | `marketInstrumentSymbol`, `marketInstrumentExchange` | `NIFTY 50`, `NSE` |
 
-The shared schema and defaults live in `packages/domain/strategy/parameters.ts`; the seed and the
-strategy both import them so they cannot drift.
+The shared schema and defaults live in `packages/contracts/domain/parameters.constants.ts`; the
+seed and the strategy both import them so they cannot drift.
 
 ## Implemented behaviour
 
@@ -79,14 +79,49 @@ strategy both import them so they cannot drift.
 - The `below_vwap` reason is reachable only when an earlier decision bar raises cumulative VWAP
   above a later bar that still closes above the opening-range high.
 
+## R4 execution assumptions (2026-12-05)
+
+R3 and R4 share one session book. `packages/strategies/opening-range-breakout/session-book.ts` owns
+the ORB rules, candidate ranking, one-position/two-entry limits and stop/target/EOD monitoring.
+The execution port decides *whether and at what price* an order filled:
+
+| Port | R3 default | R4 simulated |
+| --- | --- | --- |
+| `enter` | Fill at the protected limit | Check the next one-minute bar, apply adverse ticks, cancel a protection breach |
+| `markExit` | Stop first, then target, at the touched price | Apply adverse ticks and cap at the bar range |
+| `eod` | 15:15 open or last close | Apply adverse ticks |
+| `netPnl` | `null` | Entry/exit costs and gross P&L, so intraday compounding can size the next trade |
+
+R4 refinements the R3 assumptions above:
+
+- The entry cap includes the strategy's protection ticks **and** the adverse slippage/spread ticks.
+  The baseline model therefore does not consume the protection buffer.
+- Sizing uses the protection cap, not the eventual fill, so quantity is known when the order is
+  placed and cannot use the fill price as look-ahead.
+- The target follows the actual fill (`fill + targetRMultiple × (fill − stop)`), not the R3
+  reference price; the stop never moves.
+- An unfilled entry opens no position and does not consume a filled-entry slot, but it does consume
+  that stock's one attempt for the session.
+- A gap beyond protection cancels the entry; the system never chases. Stop-first remains the rule
+  when one bar touches both levels.
+- Corporate actions with usable split/bonus factors are adjusted across the window and its
+  warm-up. Unadjustable actions (`merger`, `demerger`, `rights`, `symbol_change`, or a split/bonus
+  without a usable factor) exclude the instrument from that window instead of skipping only the day.
+- Costs, slippage, equity, metrics and promotion gates are R4 output. R3 remains a signals-only
+  research surface.
+
+The R4 runbook is `docs/operations/backtesting.md`.
+
 ## Open checks
 
-1. NIFTY 50 coverage for the full evaluation range. Without it the market confirmation cannot be
-   evaluated and the run records `index_*` reasons.
+1. NIFTY 50 coverage for the full evaluation and backtest range. Without it the market confirmation
+   cannot be evaluated and the run records `index_*` reasons.
 2. Corporate-action import completeness for the selected universe.
-3. Historical tick-size changes.
+3. Historical tick-size changes; R4 applies the current tick and records `tickSizeBasis=current`.
 4. Missing bars inside the 20-session volume window: incomplete sessions are excluded from the
    median, which can delay a signal after a data gap.
 5. EMA seeding uses the SMA of the first period; a different seed changes only the bars immediately
    after warm-up.
-6. The 750-day and 200-instrument caps are operational defaults.
+6. The 1,300-day and 200-instrument R4 caps are operational defaults.
+7. No point-in-time NIFTY 50 constituent snapshot exists; R4 labels runs `current_constituents` and
+   blocks the `historical_constituents` promotion gate until waived.

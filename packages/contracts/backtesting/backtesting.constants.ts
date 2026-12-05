@@ -52,6 +52,15 @@ export const BACKTEST_WINDOW_STATUS_SEGMENT_CLASSES: Record<BacktestWindowStatus
   skipped: 'bg-muted-foreground/30',
 };
 
+/** Solid status dot shown inside a window picker pill. */
+export const BACKTEST_WINDOW_STATUS_DOT_CLASSES: Record<BacktestWindowStatus, string> = {
+  queued: 'bg-muted-foreground',
+  running: 'bg-info',
+  completed: 'bg-success',
+  failed: 'bg-destructive',
+  skipped: 'bg-muted-foreground/60',
+};
+
 /** Ring around the window the equity chart is currently showing. */
 export const BACKTEST_WINDOW_ACTIVE_SEGMENT_CLASSES =
   'ring-primary z-10 opacity-100 ring-2 ring-inset';
@@ -109,6 +118,9 @@ export const BACKTEST_SKIP_REASONS = [
 
 /** R4 never rests an exit order overnight; only these three close a trade. */
 export const BACKTEST_EXIT_REASONS = ['stop', 'target', 'eod'] as const;
+
+/** Backtest operators read the protective exit as SL rather than the shared "Stop" label. */
+export const BACKTEST_LABEL_OVERRIDES: Record<string, string> = { stop: 'SL' };
 
 export const BACKTEST_AUDIT_ACTIONS = {
   runCreated: 'backtest.run.created',

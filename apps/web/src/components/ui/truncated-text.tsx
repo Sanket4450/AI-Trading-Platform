@@ -46,7 +46,7 @@ export function TruncatedText({
           </span>
         </TooltipTrigger>
         {overflowing ? (
-          <TooltipContent side={side} className="max-w-sm break-words">
+          <TooltipContent side={side} className="max-w-sm">
             {tooltip ?? children}
           </TooltipContent>
         ) : null}

@@ -10,7 +10,7 @@ import {
 
 export default function Loading() {
   return (
-    <div aria-busy="true" aria-live="polite">
+    <div className="pt-6" aria-busy="true" aria-live="polite">
       <DetailHeaderSkeleton badges={2} actions={1} metaWidth="w-72" />
       <StatGridSkeleton count={4} />
 

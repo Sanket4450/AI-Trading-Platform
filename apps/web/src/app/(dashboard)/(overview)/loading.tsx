@@ -9,7 +9,7 @@ import {
 
 export default function Loading() {
   return (
-    <div aria-busy="true" aria-live="polite">
+    <div className="pt-6" aria-busy="true" aria-live="polite">
       <StatGridSkeleton count={8} columns={4} />
 
       <div className="mt-4 grid gap-4 xl:grid-cols-[1.4fr_1fr]">

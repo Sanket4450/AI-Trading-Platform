@@ -48,7 +48,7 @@ export default async function JobDetailPage({
   const run = detail.run;
 
   return (
-    <div>
+    <div className="pt-6">
       <PageMeta
         title={`Job · ${label(run.jobName)}`}
         description="Live progress, stage facts and final outcome for this job run."

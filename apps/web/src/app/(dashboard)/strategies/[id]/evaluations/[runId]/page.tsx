@@ -169,7 +169,7 @@ export default async function EvaluationRunPage({
   const errorDay = typeof run.error?.day === 'string' ? run.error.day : null;
 
   return (
-    <div>
+    <div className="pt-6">
       <PageMeta
         title={`${run.strategyCode} v${run.version} · Evaluation`}
         description="Pinned inputs, research signals and the instrument-day explainability ledger."

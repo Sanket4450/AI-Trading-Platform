@@ -254,7 +254,6 @@ describe('R4 backtest worker pipeline', () => {
       costModelConfigurationVersionId: context.costId,
       slippageModelConfigurationVersionId: context.slippageId,
       accountId: context.accountId,
-      name: 'R4 single integration',
       datasetFrom: dates[21]!,
       datasetTo: dates[22]!,
       initialCapital: '1000000.00',
@@ -339,12 +338,20 @@ describe('R4 backtest worker pipeline', () => {
     const { equities, index, dates } = await seedMarketData();
     const context = await runContext();
     const { createBacktestRunWithJob } = await import('../../packages/database/index.js');
+    // The synthetic suite mirrors the R4 preset shape: three base windows, seven
+    // contiguous walk-forward windows over validation+holdout, and one stress window.
     const windows = [
       { windowIndex: 0, windowType: 'development', fromDate: dates[0]!, toDate: dates[7]! },
       { windowIndex: 1, windowType: 'validation', fromDate: dates[8]!, toDate: dates[15]! },
       { windowIndex: 2, windowType: 'holdout', fromDate: dates[16]!, toDate: dates[24]! },
-      { windowIndex: 3, windowType: 'walk_forward', fromDate: dates[16]!, toDate: dates[24]! },
-      { windowIndex: 4, windowType: 'stress', fromDate: dates[16]!, toDate: dates[24]! },
+      { windowIndex: 3, windowType: 'walk_forward', fromDate: dates[8]!, toDate: dates[10]! },
+      { windowIndex: 4, windowType: 'walk_forward', fromDate: dates[11]!, toDate: dates[13]! },
+      { windowIndex: 5, windowType: 'walk_forward', fromDate: dates[14]!, toDate: dates[15]! },
+      { windowIndex: 6, windowType: 'walk_forward', fromDate: dates[16]!, toDate: dates[18]! },
+      { windowIndex: 7, windowType: 'walk_forward', fromDate: dates[19]!, toDate: dates[20]! },
+      { windowIndex: 8, windowType: 'walk_forward', fromDate: dates[21]!, toDate: dates[22]! },
+      { windowIndex: 9, windowType: 'walk_forward', fromDate: dates[23]!, toDate: dates[24]! },
+      { windowIndex: 10, windowType: 'stress', fromDate: dates[16]!, toDate: dates[24]! },
     ].map((window) => ({
       ...window,
       parameters: { slippageMultiplier: window.windowType === 'stress' ? 1.5 : 1 },
@@ -356,7 +363,6 @@ describe('R4 backtest worker pipeline', () => {
       costModelConfigurationVersionId: context.costId,
       slippageModelConfigurationVersionId: context.slippageId,
       accountId: context.accountId,
-      name: 'R4 suite integration',
       datasetFrom: dates[0]!,
       datasetTo: dates[24]!,
       initialCapital: '1000000.00',
@@ -394,7 +400,8 @@ describe('R4 backtest worker pipeline', () => {
       where backtest_run_id = ${created.run.id}
       order by window_index
     `;
-    expect(windowRows).toHaveLength(5);
+    expect(windowRows).toHaveLength(11);
+    expect(windowRows.filter((row) => row.window_type === 'walk_forward')).toHaveLength(7);
     expect(windowRows.every((row) => row.status === 'completed')).toBe(true);
 
     const reviews = await sql<{ review_type: string; status: string; results: unknown }[]>`
@@ -430,7 +437,6 @@ describe('R4 backtest worker pipeline', () => {
       costModelConfigurationVersionId: context.costId,
       slippageModelConfigurationVersionId: context.slippageId,
       accountId: context.accountId,
-      name: 'R4 cancellation integration',
       datasetFrom: dates[21]!,
       datasetTo: dates[24]!,
       initialCapital: '1000000.00',
@@ -504,7 +510,6 @@ describe('R4 backtest worker pipeline', () => {
       costModelConfigurationVersionId: context.costId,
       slippageModelConfigurationVersionId: context.slippageId,
       accountId: context.accountId,
-      name: 'R4 failure integration',
       datasetFrom: dates[0]!,
       datasetTo: dates[24]!,
       initialCapital: '1000000.00',

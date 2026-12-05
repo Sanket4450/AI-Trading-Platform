@@ -39,7 +39,7 @@ export default async function OverviewPage() {
   const coveragePct = coverageTotal > 0 ? (coverageComplete / coverageTotal) * 100 : 0;
 
   return (
-    <div>
+    <div className="pt-6">
       <PageMeta />
 
       <StatGrid>

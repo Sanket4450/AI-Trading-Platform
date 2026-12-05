@@ -10,7 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 export default function Loading() {
   return (
-    <div aria-busy="true" aria-live="polite">
+    <div className="pt-6" aria-busy="true" aria-live="polite">
       <SectionSkeleton titleWidth="w-48" descriptionWidth="w-80">
         <KeyValueGridSkeleton columns={4} items={12} />
       </SectionSkeleton>

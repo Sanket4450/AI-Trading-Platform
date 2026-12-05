@@ -3,6 +3,7 @@ import { PaginationSkeleton, TablePageSkeleton } from '@/components/dashboard/sk
 export default function Loading() {
   return (
     <TablePageSkeleton
+      className="pt-6"
       columns={[
         { header: 'w-10', width: 'w-20', secondaryWidth: 'w-28', lines: 2 },
         { header: 'w-10', badge: true, width: 'w-14' },

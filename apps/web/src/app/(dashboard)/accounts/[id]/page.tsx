@@ -97,7 +97,7 @@ export default async function AccountDetailPage({
   ]);
 
   return (
-    <div>
+    <div className="pt-6">
       <PageMeta
         title={`${account.displayName} · Account`}
         description="Equity, permissions and trading sessions for this broker account."

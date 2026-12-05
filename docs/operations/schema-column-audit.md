@@ -138,7 +138,7 @@ releases and should not be dropped merely to satisfy a column cleanup.
 | Group                | Tables                                                                                                                    | Consumer today                         |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
 | Execution / R3+      | `signals`, `risk_decisions`, `orders`, `order_events`, `fills`, `trade_costs`, `positions`, `position_events`, `broker_position_snapshots`, `holdings_snapshots`, `round_trip_trades`, `reconciliations`, `reconciliation_issues` | placeholder modules, zero rows         |
-| Backtesting / R6     | `backtest_runs`, `backtest_windows`, `backtest_trades`, `backtest_equity_curve`, `backtest_metrics`, `strategy_promotion_reviews`                                                                             | placeholder module, zero rows          |
+| Backtesting / R4     | `backtest_runs`, `backtest_windows`, `backtest_trades`, `backtest_equity_curve`, `backtest_metrics`, `strategy_promotion_reviews`, `backtest_order_intents`                                                  | R4 worker/API; delivered 2026-12-05    |
 | Analytics / R6       | `daily_performance`, `strategy_performance_daily`                                                                                                                                         | none                                   |
 | Operations           | `system_health_snapshots`, `notification_events`, `report_runs`                                                                                                                           | read-only endpoints, zero rows         |
 | Read-only projections| `account_equity_snapshots`, `trading_sessions`, `risk_events`, `strategy_activations`, `market_quote_snapshots`                                                              | account/system pages, zero rows        |
@@ -146,6 +146,9 @@ releases and should not be dropped merely to satisfy a column cleanup.
 
 `market_quote_snapshots` is the only partitioned table in this group. The repository has
 `upsertQuoteSnapshots()`, but no worker or API calls it.
+
+The backtesting row is an R2 snapshot. R4 delivered a producer for those tables on 2026-12-05 and
+added `backtest_order_intents`; see the R4 section below.
 
 ---
 
@@ -241,6 +244,7 @@ Legend: **—** = no removal recommended.
 | `backtest_equity_curve`      | —                                                                      |
 | `backtest_metrics`           | —                                                                      |
 | `strategy_promotion_reviews` | —                                                                      |
+| `backtest_order_intents`     | — (new in R4)                                                          |
 
 ---
 
@@ -411,6 +415,42 @@ the duplicate. Because `strategy_versions` is protected by `trg_strategy_version
 migration disables that trigger for the duration of its transaction and re-enables it before
 committing. Fresh databases and databases that already have a single runnable version are left
 untouched.
+
+## R4 backtesting (`0026`–`0028`)
+
+R4 is the first release that writes the `backtest_*` family. The changes are additive except for
+the reserved-table tightening, and the migration guards assert `backtest_trades` and
+`backtest_equity_curve` are empty before the destructive alterations.
+
+| Migration | Change |
+| --- | --- |
+| `0026_r4_backtesting.sql` | Run/window columns, the active-run partial unique index, trade tightening, `backtest_order_intents`, equity/metrics window scoping, the promotion-review unique index, the configuration-type/binding-role checks and the job/stage checks |
+| `0027_r4_backtest_artifacts_deletable.sql` | Drops the R1 no-delete triggers from the six R4 artifact tables so `prepare` can replace a run's artifacts and create can roll back a failed queue add |
+| `0028_drop_backtest_run_name.sql` | Drops the user-supplied `backtest_runs.name`; the UI derives a label from strategy, mode and dates |
+
+New `backtest_runs` columns: `risk_configuration_version_id`,
+`cost_model_configuration_version_id`, `slippage_model_configuration_version_id`, `parameter_hash`,
+`universe`, `mode`, `suite_version` and `error`. The partial unique index
+`uq_backtest_runs_active` permits one `queued`/`running` run per strategy version.
+
+New `backtest_windows` columns: `started_at`, `finished_at`, `error` and `summary`. The
+`window_type` check gains `custom`; `parameters` keeps the suite version, slippage multiplier,
+cost/slippage labels and the bounded instrument-exclusion list.
+
+`backtest_trades` gains `costs`, `entry_slippage_ticks` and `exit_slippage_ticks`; `window_id` and
+`exit_at` become `NOT NULL`; `net_pnl` and `r_multiple` are dropped because they are derived and
+live in metrics. The unique key is `(backtest_run_id, window_id, instrument_id, entry_at)`.
+
+`backtest_order_intents` is the new table (one row per simulated attempt) with entry/stop/target/eod
+types, live-like status and reason vocabularies, fill price, applied slippage/spread ticks, per-leg
+costs and bounded evidence. It adds the 60th logical table.
+
+`backtest_equity_curve.window_id` and `backtest_metrics.window_id` scope the artifacts per window.
+Equity is unique on `(backtest_run_id, window_id, curve_date)`; window metrics are unique on
+`(backtest_run_id, window_id, metric_key)` and run-level metrics use the null-window partial key.
+
+`configuration_versions.config_type` gains `cost_model` and `slippage_model`;
+`strategy_config_bindings.role` gains `cost` and `slippage`. No new configuration table exists.
 
 ## Kept with a stated owner
 

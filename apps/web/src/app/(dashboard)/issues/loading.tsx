@@ -4,6 +4,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 export default function Loading() {
   return (
     <TablePageSkeleton
+      className="pt-6"
       showSearch={false}
       filters={
         <>

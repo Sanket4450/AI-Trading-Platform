@@ -1,7 +1,7 @@
 deleteAllCoverage# AGENTS.md — AI Trading System
 
 Modular monolith for NSE cash-equity research, backtesting and (later) controlled live execution.
-Current release is **R3**: strategy registry and opening-range-breakout research evaluation. It cannot place orders.
+Current release is **R4**: shared backtesting and simulated execution. It cannot place orders.
 
 ## Working agreement (non-negotiable)
 
@@ -205,8 +205,8 @@ pnpm dev                      # builds all packages, then web:3000, api:8000, wo
   package must load `.env` first, or the import throws.
 - PostgreSQL is external (`DATABASE_URL` only). Redis comes from `pnpm docker:up`.
 - `TRADING_MODE` defaults to `offline`. The API and worker call `assertResearchMode()` at startup
-  and refuse anything except `offline` or `research`. The API also refuses to start if an active
-  account is not in one of those modes.
+  and refuse anything except `offline`, `research` or `backtesting`. The API also refuses to start
+  if an active account is not in one of those modes.
 - API base is `http://localhost:8000/api/v1`; Swagger is `/api/docs`. Global `SessionAuthGuard`
   protects every route; `@Public()` is only for `GET /health` and `POST /auth/login`.
 - `JWT_SECRET`/`JWT_EXPIRES_IN` exist but are unused; auth uses Argon2id + opaque sessions.
@@ -215,19 +215,19 @@ pnpm dev                      # builds all packages, then web:3000, api:8000, wo
 
 ## Database and migrations
 
-- Migrations are numbered SQL files in `packages/database/migrations/` (`0000`–`0025`). The runner
+- Migrations are numbered SQL files in `packages/database/migrations/` (`0000`–`0028`). The runner
   records SHA-256 checksums and refuses to run if an applied file changed.
-- **Never edit an applied migration**; add a new numbered file. `0001`–`0025` are hand-written
+- **Never edit an applied migration**; add a new numbered file. `0001`–`0028` are hand-written
   custom SQL, so point future `drizzle-kit generate` runs at a fresh directory or rename the output
   to the next free number.
 - FKs, partial/BRIN indexes, partitions, triggers and the materialized view live in explicit SQL;
   Drizzle schema files cover tables, checks and simple indexes.
 - `pnpm db:seed` builds `@ai-trading/domain` first. Running `tsx seed.ts` directly can fail on stale
   package output.
-- `pnpm db:verify` expects 59 logical tables, 1 materialized view, >=63 candle partitions, >=15
-  quote partitions, the R3 evaluation tables/indexes, exactly one runnable `orb-15m` version active
-  and bound, exactly one NIFTY 50 index, 0 live orders, and a parameters binding for every strategy
-  version.
+- `pnpm db:verify` expects 60 logical tables, 1 materialized view, >=63 candle partitions, >=15
+  quote partitions, the R3 evaluation and R4 backtest tables/indexes, exactly one runnable `orb-15m`
+  version active and bound to parameter, risk, cost and slippage configuration, exactly one NIFTY 50
+  index, 0 live orders, and a parameters binding for every strategy version.
 
 ## Framework quirks
 
@@ -240,9 +240,9 @@ pnpm dev                      # builds all packages, then web:3000, api:8000, wo
   fails to prerender `_global-error` in development mode.
 - Toolchain is split: TypeScript 5.9 for web/packages/tests, 6.0 for Nest apps; Vitest 3 for
   web/packages/tests, Vitest 4 for Nest apps. Check the local package before copying config.
-- API/worker contain placeholder modules for orders, positions, risk, trading, backtests, reports,
+- API/worker contain placeholder modules for orders, positions, risk, trading, reports,
   notifications and market-data. They are **not imported** into `AppModule`; do not describe them as
-  active API surface or add order routes in R2/R3.
+  active API surface or add order routes in R2–R4. Backtests is an active module and route group.
 
 ## Verification gotchas
 
@@ -256,7 +256,7 @@ pnpm dev                      # builds all packages, then web:3000, api:8000, wo
 ## Source of truth
 
 - `context/` — authoritative specs (R1/R2 plans, architecture, ORB strategy, risk, execution,
-  backtesting, roadmap) and `current-implementation.md`, the as-built R1/R2/R3 snapshot.
+  backtesting, roadmap) and `current-implementation.md`, the as-built R1–R4 snapshot.
 - `docs/architecture/` — architecture summary and ADR 0001.
 - `docs/operations/` — runbooks, implementation notes, R2 data-quality rules, catalog status.
 - `README.md` — quick start, URLs and repository policy.

@@ -115,7 +115,7 @@ export default async function SettingsPage({
   );
 
   return (
-    <div>
+    <div className="pt-6">
       <SectionCard
         title="Provider and schedule state"
         description="Read-only operational state. Credentials are reported as present or missing, never returned."

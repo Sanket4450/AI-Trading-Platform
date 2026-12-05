@@ -27,7 +27,7 @@ parent rows exist.
 `summary`, `current_stage`, `stage_keys`, `stage_total`, `duration_ms`,
 `scheduled_for`, `correlation_id` or `job_type`; each was either derivable or
 duplicated an event. `job_type` and the stage list come from the job catalog in
-`packages/domain/jobs.ts`.
+`packages/contracts/domain/jobs.constants.ts` (re-exported as `@ai-trading/domain`).
 
 ### Status mapping
 
@@ -68,7 +68,7 @@ Secrets are redacted before insert. Raw provider bodies are never stored here.
 
 ## Job catalog
 
-`packages/domain/jobs.ts` declares the queue, type and ordered stages for all 12
+`packages/contracts/domain/jobs.constants.ts` declares the queue, type and ordered stages for all 13
 jobs:
 
 | Job | Stages |
@@ -85,12 +85,22 @@ jobs:
 | `refresh-materialized-view` | `refresh` |
 | `ensure-partitions` | `ensure` |
 | `strategy-evaluation` | `prepare → evaluate → finalize` |
+| `backtest-execution` | `prepare → windows → finalize` |
 
-`strategy-evaluation` is the only `research` job type. It is operator-initiated, never scheduled,
-and runs with concurrency 1 on the `strategy-evaluation` queue so candle reads stay predictable. It
-emits one quantified `evaluate` progress event per trading day with
+`strategy-evaluation` and `backtest-execution` are the two `research` job types. Both are
+operator-initiated, never scheduled, and run with concurrency 1 so candle reads stay predictable.
+
+`strategy-evaluation` emits one quantified `evaluate` progress event per trading day with
 `{ index, total, tradingDate, evaluated, excluded, entries, exits }`. The final result adds
 `coverage.excluded` for provider-omission instrument-days removed from the ledger.
+
+`backtest-execution` is created only through `POST /api/v1/backtests`. Its `prepare` stage deletes
+and recreates the run's windows and artifacts, so a manual requeue is idempotent. The quantified
+`windows` stage is a day-major replay: one progress event per completed trading day with the window
+id, trading date, fills and unfilled count. Cancellation is checked between days and windows;
+completed windows and their artifacts stay readable. A data problem is a skip, while an unexpected
+error fails the window (other windows may still complete) and the run. The runbook is
+`docs/operations/backtesting.md`.
 
 Adding a job or a stage means editing the catalog and the database check
 constraint in the same change.

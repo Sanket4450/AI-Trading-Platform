@@ -8,7 +8,7 @@ import {
 
 export default function Loading() {
   return (
-    <div aria-busy="true" aria-live="polite">
+    <div className="pt-6" aria-busy="true" aria-live="polite">
       <DetailHeaderSkeleton badges={1} links={1} actions={0} metaWidth="w-48" />
       <StatGridSkeleton count={3} columns={3} />
 

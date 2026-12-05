@@ -8,7 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 export default function Loading() {
   return (
-    <div aria-busy="true" aria-live="polite">
+    <div className="pt-6" aria-busy="true" aria-live="polite">
       <DetailHeaderSkeleton badges={3} links={1} actions={2} metaWidth="w-40" />
       <Skeleton className="mb-4 h-12 w-full rounded-lg" />
       <SectionSkeleton titleWidth="w-40" descriptionWidth="w-80">

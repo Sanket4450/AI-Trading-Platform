@@ -498,7 +498,92 @@ Provider holes are treated as evidence, never as missing values to fill.
 3. Historical tick-size changes inside a range are not reconstructed.
 4. The below-VWAP rule is only reachable after an earlier decision bar raises cumulative VWAP above
    a later bar that still closes above the opening-range high.
-5. Costs, slippage, fills, equity curve and metrics remain R4.
+5. Costs, slippage, fills, equity curve and metrics were delivered in R4.
 6. `RELIANCE` is stored with tick size `0.1000`, while the observed minute prices include `0.05`
    increments. DQ-011 now records `observedGranularity` and `tickSizeSuspected` instead of one row
    per bar. Confirm the Upstox master value before correcting the instrument row or fixture.
+
+## R4 — shared backtesting and simulated execution (2026-12-05)
+
+### Delivered
+
+- `packages/contracts/backtesting` owns the whole R4 vocabulary: suite/window planning, fill math,
+  the NSE cash-intraday cost model, slippage, corporate-action adjustment, equity, metrics,
+  promotion gates and API/UI shapes. `packages/backtesting` re-exports it and adds the simulated
+  execution port.
+- The ORB session loop is extracted into `packages/strategies/opening-range-breakout/session-book.ts`
+  and parameterised by an execution port. R3 keeps its default fill-at-limit port; R4 injects the
+  next-bar conservative port. The existing R3 golden tests are unchanged and pass.
+- The worker `backtest-execution` processor runs `prepare → windows → finalize` on the
+  `backtest-execution` queue with concurrency 1. The shared `StrategySessionDataService` is extracted
+  from the R3 evaluator, and the replay is day-major: one candle load per trading day, then every
+  window containing that day advances.
+- The API exposes create/list/summary/detail/windows/trades/intents/equity/metrics/reviews/cancel
+  and `GET /backtests/instruments`; create/cancel/review confirmation are admin-only. Swagger
+  decorators are explicit.
+- The dashboard adds `/backtests` and `/backtests/[id]` with the suite summary, window table,
+  equity/drawdown charts, trade and unfilled-intent tables, metric cards, promotion confirmation
+  and the pinned-configuration tab.
+- The seed creates `cost_model/nse-cash-intraday` v1 and `slippage_model/nse-cash-intraday` v1 and
+  binds them to the runnable `orb-15m` version with roles `cost` and `slippage`.
+- The mode guard accepts `offline`, `research` and `backtesting`; `paper` and `live` remain refused.
+  No order route and no broker write method were added.
+
+### Decisions and deviations
+
+- **Migration split.** The plan specified one `0026_r4_backtesting.sql`. The as-built sequence is
+  `0026_r4_backtesting.sql` (runs, windows, trades, intents, equity, metrics, reviews, config/job
+  checks), `0027_r4_backtest_artifacts_deletable.sql` (cascade/delete behaviour needed by the
+  idempotent `prepare`) and `0028_drop_backtest_run_name.sql` (removes the user-supplied run name;
+  the UI derives a label from strategy, mode and dates). `0001`–`0025` were not edited.
+- **Run-level metrics pool the base windows.** `BACKTEST_RUN_SUMMARY_WINDOW_TYPES` is
+  `development|validation|holdout`. Overlapping walk-forward and stress windows are reported per
+  window and are deliberately not summed into the run row.
+- **Eleven-window synthetic proof.** The testcontainers suite now creates eleven shortened windows
+  (three base, seven contiguous walk-forward, one stress) and asserts all eleven complete and the
+  five draft reviews are written. The 11-window preset itself is covered by the contracts planner
+  unit test.
+- **Real-data proof.** The local database has one-minute history for `RELIANCE` and `NIFTY 50`
+  only. The Phase 7 real suite therefore pins `instrumentIds=[RELIANCE]` and runs the full
+  2022-01-01 → 2026-09-30 preset. Other sync targets are correctly reported `incomplete` by
+  `GET /backtests/instruments`.
+- **No browser verification.** Verification is lint, typecheck, unit, integration, broker-contract
+  and `db:verify`; visual review remains the operator's.
+
+### Verification performed (Phase 7)
+
+- `pnpm lint` — all 17 projects plus the boundary and contracts-ownership checks pass.
+- `pnpm typecheck` — all 17 projects pass.
+- `pnpm test` — contracts (213 tests), strategies (44), trading-engine (9), adapters (19),
+  backtesting (7), database (6), web (16), configuration (4), observability (8) and tests pass.
+- `pnpm --filter @ai-trading/tests test:integration` — 4 files / 23 tests pass, including the
+  R4 single run, eleven-window suite, idempotent retry, cancellation and failed-window cases.
+- `pnpm --filter @ai-trading/tests test:broker-contracts` — 3 files / 10 tests pass.
+- `pnpm db:verify` — 60 logical tables, one materialized view, 63 candle partitions, 15 quote
+  partitions, the R4 tables/columns/indexes, both configuration families and bindings, the
+  `backtest-execution`/`windows` checks and zero live orders.
+- A real suite was created through `POST /api/v1/backtests` (202 + 11 planned windows) and executed
+  by the registered worker processor: completed in 74.8 s and again in 72.3 s, peak worker RSS
+  ~212 MB summed across the two running workers, 557 trades, 1,137 intents, 1,796 equity points,
+  312 metrics and 5 draft reviews. Two independent runs produced identical counts, metrics, net
+  P&L (−₹251,025.87) and identical MD5 hashes of the trade, intent, equity and metric rows, which is
+  the determinism proof.
+
+### Open checks
+
+1. Historical NIFTY 50 constituent snapshot: source, approval and storage. Until it exists the
+   `historical_constituents` gate blocks a passing review without an explicit waiver.
+2. Confirm the seeded brokerage, exchange, stamp and GST rates against a real broker contract note.
+3. Historical tick-size changes (including the April 2025 revision) are not reconstructed.
+4. Bid/ask and spread calibration: R4 uses ticks because no historical quotes exist.
+5. Partial fills, participation caps and market impact are not modelled.
+6. Holdout discipline depends on the operator; R4 only surfaces prior holdout use.
+7. A full 50-equity suite runtime on production-like data remains unmeasured.
+8. Daily loss and max drawdown are measured, not enforced; enforcement belongs to R5.
+9. NIFTY 50 index coverage for the full suite range is incomplete; those days are `index_*` skips.
+10. Cost-model changes must create a new configuration version, never edit a historical one.
+11. The Phase 7 local runs were served by long-lived `pnpm dev` worker processes started before the
+    latest package rebuild, so `job_runs.started_at` is null for those two backtest jobs while the
+    stage events and `finished_at` are present. Run duration was read from
+    `backtest_runs.started_at/finished_at`. Restart the worker after a package rebuild to keep the
+    job-ledger duration populated.

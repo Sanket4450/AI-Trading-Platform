@@ -1,21 +1,18 @@
 import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
 import { InfoTooltip } from '@/components/ui/info-tooltip';
-import { TruncatedText } from '@/components/ui/truncated-text';
 import { StatusBadge } from '@/components/dashboard/status-badge';
 import { cn } from '@/lib/utils';
 import { formatDate, label } from '@ai-trading/contracts';
 import {
-  BACKTEST_WINDOW_ACTIVE_SEGMENT_CLASSES,
-  BACKTEST_WINDOW_STATUS_SEGMENT_CLASSES,
+  BACKTEST_WINDOW_STATUS_DOT_CLASSES,
   BACKTEST_WINDOW_TYPES,
-  placeBacktestWindowTimeline,
   type BacktestWindow,
 } from '@ai-trading/contracts/backtesting';
 
 /**
- * Chronological window picker for the equity card. One lane per window type keeps the repeated
- * walk-forward windows readable; each segment opens that window's equity path.
+ * Window picker for the equity card. Each type gets its own row of date pills so repeated
+ * walk-forward windows stay readable without tiny positioned segments.
  */
 export function BacktestWindowTimeline({
   windows,
@@ -26,8 +23,7 @@ export function BacktestWindowTimeline({
   activeWindowId: string | null;
   hrefFor: (windowId: string) => string;
 }) {
-  const span = placeBacktestWindowTimeline(windows);
-  if (!span) return null;
+  if (windows.length === 0) return null;
 
   const active = windows.find((window) => window.id === activeWindowId);
   const lanes = BACKTEST_WINDOW_TYPES.map((type) => ({
@@ -36,7 +32,7 @@ export function BacktestWindowTimeline({
   })).filter((lane) => lane.windows.length > 0);
 
   return (
-    <div className="mb-4 space-y-2">
+    <div className="mb-4 space-y-3">
       <div className="flex flex-wrap items-center gap-2 text-xs">
         {active ? (
           <>
@@ -48,55 +44,59 @@ export function BacktestWindowTimeline({
           </>
         ) : null}
         <span className="text-muted-foreground ml-auto text-[11px]">
-          Select a segment to change the equity path
+          Select a window to change the equity path
         </span>
       </div>
 
-      <div className="space-y-1">
+      <div className="space-y-2">
         {lanes.map((lane) => (
-          <div key={lane.type} className="grid grid-cols-[6.5rem_1fr] items-center gap-2">
-            <TruncatedText
-              className="text-muted-foreground text-[11px]"
-              tooltip={label(lane.type)}
-            >
-              {label(lane.type)}
-            </TruncatedText>
-            <div className="bg-muted/40 relative h-5 overflow-hidden rounded-md">
+          <div
+            key={lane.type}
+            className="grid gap-1.5 sm:grid-cols-[7.5rem_1fr] sm:items-start sm:gap-3"
+          >
+            <div className="flex items-baseline gap-1.5 sm:pt-1">
+              <span className="text-muted-foreground text-[11px] font-medium uppercase tracking-wide">
+                {label(lane.type)}
+              </span>
+              <span className="text-muted-foreground/70 text-[10px]">{lane.windows.length}</span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
               {lane.windows.map((window) => {
-                const placement = span.placements.find((entry) => entry.id === window.id);
-                if (!placement) return null;
                 const isActive = window.id === activeWindowId;
                 return (
                   <InfoTooltip
                     key={window.id}
-                    content={`${label(window.windowType)} · ${window.fromDate} → ${window.toDate} · ${label(window.status)}`}
+                    content={`${label(window.windowType)} · ${formatDate(window.fromDate)} → ${formatDate(window.toDate)} · ${label(window.status)}`}
                   >
                     <Link
                       href={hrefFor(window.id)}
                       scroll={false}
-                      aria-label={`${label(window.windowType)} ${window.fromDate} → ${window.toDate}`}
                       aria-current={isActive ? 'true' : undefined}
+                      aria-label={`${label(window.windowType)} ${formatDate(window.fromDate)} → ${formatDate(window.toDate)}, ${label(window.status)}`}
                       className={cn(
-                        'absolute inset-y-0.5 rounded-sm transition-opacity hover:opacity-100',
-                        BACKTEST_WINDOW_STATUS_SEGMENT_CLASSES[window.status],
-                        isActive ? BACKTEST_WINDOW_ACTIVE_SEGMENT_CLASSES : 'opacity-80',
+                        'inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-[11px] transition-colors duration-200 ease-out',
+                        'focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-2',
+                        isActive
+                          ? 'border-primary bg-primary/15 text-foreground'
+                          : 'border-border bg-background text-muted-foreground hover:border-primary/50 hover:bg-primary/10 hover:text-foreground',
                       )}
-                      style={{
-                        left: `${placement.leftPct}%`,
-                        width: `${placement.widthPct}%`,
-                      }}
-                    />
+                    >
+                      <span
+                        className={cn(
+                          'size-1.5 shrink-0 rounded-full',
+                          BACKTEST_WINDOW_STATUS_DOT_CLASSES[window.status],
+                        )}
+                      />
+                      <span className="whitespace-nowrap">
+                        {formatDate(window.fromDate)} – {formatDate(window.toDate)}
+                      </span>
+                    </Link>
                   </InfoTooltip>
                 );
               })}
             </div>
           </div>
         ))}
-      </div>
-
-      <div className="text-muted-foreground flex justify-between pl-[7.25rem] text-[10px]">
-        <span>{formatDate(span.fromDate)}</span>
-        <span>{formatDate(span.toDate)}</span>
       </div>
     </div>
   );

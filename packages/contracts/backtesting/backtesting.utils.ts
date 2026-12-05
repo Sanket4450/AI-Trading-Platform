@@ -1,4 +1,5 @@
 import {
+  BACKTEST_LABEL_OVERRIDES,
   BACKTEST_RUN_MODES,
   BACKTEST_RUN_STATUSES,
   BACKTEST_WINDOW_STATUSES,
@@ -8,6 +9,7 @@ import {
 } from './backtesting.constants.js';
 import { BACKTEST_METRIC_DEFINITIONS } from './metrics.constants.js';
 import { formatFraction, formatMoney, formatNumber } from '../format/format.utils.js';
+import { label } from '../labels/labels.utils.js';
 import type {
   BacktestRunMode,
   BacktestRunStatus,
@@ -42,6 +44,12 @@ export function isTerminalBacktestWindowStatus(status: BacktestWindowStatus): bo
 /** Operator label for a stored metric key, falling back to the raw key. */
 export function backtestMetricLabel(key: string): string {
   return BACKTEST_METRIC_DEFINITIONS.find((definition) => definition.key === key)?.label ?? key;
+}
+
+/** Backtest surface wording, for example the protective exit reads as SL. */
+export function backtestLabel(value: string | null | undefined, fallback = '—'): string {
+  if (value === null || value === undefined || value === '') return fallback;
+  return BACKTEST_LABEL_OVERRIDES[value] ?? label(value);
 }
 
 /** Catalog unit for a stored metric key; `count` when the key is unknown. */

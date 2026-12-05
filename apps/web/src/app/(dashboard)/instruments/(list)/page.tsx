@@ -65,7 +65,7 @@ export default async function InstrumentsPage({ searchParams }: { searchParams: 
   const hasFilters = Boolean(params.dataStatus || params.search);
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="flex h-full min-h-0 flex-col pt-6">
       <AutoRefresh active={active} />
       <LiveJobRefresh />
 

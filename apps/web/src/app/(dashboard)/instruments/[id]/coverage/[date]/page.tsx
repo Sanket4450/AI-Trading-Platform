@@ -35,7 +35,7 @@ export default async function InstrumentCoverageDayPage({
   const missing = coverage ? Math.max(coverage.expectedBars - coverage.storedBars, 0) : 0;
 
   return (
-    <div>
+    <div className="pt-6">
       <PageMeta title={`${detail.instrument?.symbol ?? id} · ${date}`} />
 
       <DetailHeader

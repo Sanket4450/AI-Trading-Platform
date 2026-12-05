@@ -178,7 +178,8 @@ export function AppShell({
               </nav>
             </header>
 
-            <main className="flex-1 overflow-y-auto px-4 py-6 sm:px-6">{children}</main>
+            {/* No top padding: sticky page headers must reach the scrollport edge. */}
+            <main className="flex-1 overflow-y-auto px-4 pb-6 sm:px-6">{children}</main>
           </div>
         </div>
       </div>

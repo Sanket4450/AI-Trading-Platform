@@ -112,7 +112,7 @@ export default async function InstrumentDetailPage({
   const status = displayStatus(detail);
 
   return (
-    <div>
+    <div className="pt-6">
       <PageMeta
         title={`${detail.symbol} · Instrument`}
         description="Coverage, download history, mappings and open issues for this instrument."

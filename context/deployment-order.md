@@ -1,6 +1,6 @@
 # Deployment order
 
-**Status at 2026-11-24:** R1, R2 and R3 are delivered. R4–R9 are planned. See
+**Status at 2026-12-05:** R1, R2, R3 and R4 are delivered. R5–R9 are planned. See
 `context/current-implementation.md` for the as-built inventory.
 
 | Release | Deliverable                                                                                                 | Trading mode | Status |
@@ -8,7 +8,7 @@
 | R1      | Application foundation, database schema, configuration management and dashboard                             | Offline      | Delivered |
 | R2      | Upstox historical data ingestion and data-quality validation                                                | Research     | Delivered |
 | R3      | Strategy registry and first opening-range-breakout implementation                                           | Research     | Delivered |
-| R4      | Shared backtesting and simulated execution engine                                                           | Backtesting  | Not started; tables reserved |
+| R4      | Shared backtesting and simulated execution engine                                                           | Backtesting  | Delivered |
 | R5      | Live data ingestion, signal generation, risk engine and order-state management                              | Paper trading | Not started; tables reserved |
 | R6      | Upstox sandbox integration tests, production authentication, static IP and applicable algo compliance setup | Testing      | Not started; `infra/azure` placeholder |
 | R7      | Paper-trading validation and production-readiness gates                                                     | Paper trading | Not started |
@@ -56,6 +56,25 @@ R2 still has no order route and no broker write method. The API and worker accep
   cancellation between days and progress per day.
 - Evaluation APIs and the `/strategies/[id]/evaluations` dashboard routes.
 - R3 writes no order, fill, position or trade-cost row.
+
+## What R4 actually delivered
+
+- `packages/contracts/backtesting` types, constants and pure math for windows, fills, costs,
+  slippage, corporate actions, equity, metrics and promotion gates, plus the simulated execution
+  port in `packages/backtesting`.
+- One shared ORB session book in `packages/strategies`, with the R3 fill-at-limit port preserved and
+  the R4 next-bar conservative port injected by the worker.
+- `backtest_runs`, `backtest_windows`, `backtest_trades`, `backtest_order_intents`,
+  `backtest_equity_curve`, `backtest_metrics` and `strategy_promotion_reviews`, plus migrations
+  `0026`–`0028` and the 60-table verify baseline.
+- The `backtest-execution` job (`prepare → windows → finalize`) with day-major replay, cancellation,
+  idempotent `prepare`, failure isolation and bounded skip summaries.
+- Operator APIs and `/backtests` / `/backtests/[id]` dashboard routes, including promotion review
+  confirmation.
+- Seeded `cost_model/nse-cash-intraday` v1 and `slippage_model/nse-cash-intraday` v1 bound to the
+  runnable `orb-15m` version.
+- `TRADING_MODE=backtesting` is accepted alongside `offline` and `research`. R4 writes no order,
+  fill or position row and adds no broker write method.
 
 ## Gate reminder
 

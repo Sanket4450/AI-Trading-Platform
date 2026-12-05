@@ -1,11 +1,12 @@
 # Current implementation state (as built)
 
-**Snapshot:** 2026-11-23. This file records what the repository actually implements, not what an
+**Snapshot:** 2026-12-05. This file records what the repository actually implements, not what an
 earlier plan proposed. The HTML files in `context/` are the original design records; where they
 conflict with this file, the code and this file win.
 
-R1 (foundation), R2 (research data platform) and R3 (strategy registry and ORB) are delivered.
-R4–R9 are not implemented beyond placeholder packages and reserved tables.
+R1 (foundation), R2 (research data platform), R3 (strategy registry and ORB) and R4 (shared
+backtesting and simulated execution) are delivered. R5–R9 are not implemented beyond placeholder
+packages and reserved tables.
 
 ## Release status
 
@@ -14,20 +15,20 @@ R4–R9 are not implemented beyond placeholder packages and reserved tables.
 | R1      | Foundation, schema, auth, configuration, dashboard, jobs | Delivered   |
 | R2      | Upstox historical ingestion, coverage, catalog, quality  | Delivered   |
 | R3      | Strategy registry and opening-range-breakout             | Delivered   |
-| R4      | Backtesting and simulated execution                      | Not started |
+| R4      | Backtesting and simulated execution                      | Delivered   |
 | R5      | Live ingestion, signals, risk and order state            | Not started |
 | R6      | Sandbox, production auth, static IP and compliance       | Not started |
 | R7      | Paper-trading validation and readiness gates             | Not started |
 | R8      | Controlled live deployment and reconciliation            | Not started |
 | R9      | Additional strategies                                    | Not started |
 
-R2 is a research capability. The API and worker accept only `offline` or `research`; `backtesting`,
+R2–R4 are research capabilities. The API and worker accept `offline`, `research` and `backtesting`;
 `paper` and `live` are refused at startup. There is no order route, no broker write method and no
 live market-data processor.
 
 ## Workspace and toolchain
 
-- 16 Nx projects: `apps/web`, `apps/api`, `apps/worker`, 12 `packages/*`, and `tests`.
+- 17 Nx projects: `apps/web`, `apps/api`, `apps/worker`, 13 `packages/*`, and `tests`.
 - Node.js 24, pnpm 11.28.8, Nx 22.7.12.
 - Next.js 16.4 with React 19 and Tailwind 4; NestJS 12 for both API and worker.
 - TypeScript 5.9 for web, packages and tests; TypeScript 6.0 for the Nest apps.
@@ -41,7 +42,7 @@ live market-data processor.
 | ------- | ---------------- | -------------- |
 | `apps/web` | `:3000` | Next.js dashboard, login, `/api/proxy` route handler, `/jobs` socket client |
 | `apps/api` | `:8000`, base `/api/v1` | Session auth, read APIs, command validation, job enqueue, Swagger at `/api/docs` |
-| `apps/worker` | Redis consumers + schedules | Historical ingestion, coverage, quality, reconciliation, maintenance |
+| `apps/worker` | Redis consumers + schedules | Historical ingestion, coverage, quality, reconciliation, maintenance, backtest replay |
 | PostgreSQL | external `DATABASE_URL` | Durable source of truth; PostgreSQL 17+ |
 | Redis Stack | `:6379` (`pnpm docker:up`) | BullMQ queues, provider budget, job-event pub/sub, RedisInsight on `:8001` |
 
@@ -66,6 +67,9 @@ Operator routes in `apps/web/src/app/(dashboard)`:
   runtime registry status.
 - `/strategies/[id]/evaluations`, `/strategies/[id]/evaluations/[runId]` — research evaluation runs,
   signal review and the instrument-day explainability ledger.
+- `/backtests`, `/backtests/[id]` — suite/single run list, new-run dialog, window table,
+  equity/drawdown charts, trade and unfilled-intent ledgers, metrics, pinned configuration and the
+  promotion-review panel.
 - `/login` and `/service-unavailable` are the only unauthenticated pages.
 
 `apps/web/src/proxy.ts` protects every route except login and auth callbacks (Next.js 16 replaced
@@ -88,6 +92,8 @@ Every API route is under `/api/v1`. All routes require a session except `GET /he
 - `strategies` — list, summary, detail, versions, effective config, create version, range coverage
   eligibility, evaluation run create/list/detail/results/exclusions/signals/cancel, strategy-wide
   signals and signal detail. Runtime status resolves through `@ai-trading/strategies`.
+- `backtests` — create/list/summary/detail/windows/trades/intents/equity/metrics/promotion
+  reviews/confirm review/cancel, plus range coverage readiness for the run dialog.
 - `configuration` — list, summary, detail, diff, create, bind.
 - `jobs` — list, summary, detail, events, api calls, cancel.
 - `issues` — list, summary, detail.
@@ -100,16 +106,17 @@ Every API route is under `/api/v1`. All routes require a session except `GET /he
 
 The `admin` user role is required for corporate-action import, instrument-master sync,
 trading-calendar sync, coverage rebuild, gap repair, quality scan, ingestion reconcile,
-evaluation-run create and cancel.
+evaluation-run create/cancel, backtest create/cancel and promotion-review confirmation.
 Other reads and the instrument fetch/cancel commands require a valid session but no specific role.
 
-`orders`, `positions`, `trading`, `risk`, `backtests`, `reports`, `notifications` and `market-data`
-have placeholder controllers with no routes, and their Nest modules are not imported into
-`AppModule`. The reserved tables exist for later releases.
+`orders`, `positions`, `trading`, `risk`, `reports`, `notifications` and `market-data` have
+placeholder controllers with no routes, and their Nest modules are not imported into `AppModule`.
+The reserved tables exist for later releases.
 
 ## Worker jobs
 
-Job definitions are the single source of truth in `packages/domain/jobs.ts`.
+Job definitions are the single source of truth in
+`packages/contracts/domain/jobs.constants.ts` (re-exported as `@ai-trading/domain`).
 
 | Job | Queue | Main stages |
 | --- | ----- | ----------- |
@@ -125,6 +132,7 @@ Job definitions are the single source of truth in `packages/domain/jobs.ts`.
 | `refresh-materialized-view` | `maintenance` | refresh |
 | `ensure-partitions` | `maintenance` | ensure |
 | `strategy-evaluation` | `strategy-evaluation` | prepare, evaluate, finalize |
+| `backtest-execution` | `backtest-execution` | prepare, windows, finalize |
 
 Schedules run in `Asia/Kolkata` (`apps/worker/src/schedulers/market.scheduler.ts`):
 
@@ -141,14 +149,15 @@ Schedules run in `Asia/Kolkata` (`apps/worker/src/schedulers/market.scheduler.ts
 | 09:00 | Saturday | `quality-scan` over the full retained history |
 | 08:00 | 1st of month | `ensure-partitions` and API-call retention purge |
 
-`WORKER_SCHEDULES_ENABLED=false` disables every schedule. Only `historical-data`, `maintenance` and
-`strategy-evaluation` processors are registered; the remaining worker folders are placeholders.
-`strategy-evaluation` is operator-initiated and unscheduled, with concurrency 1.
+`WORKER_SCHEDULES_ENABLED=false` disables every schedule. Only `historical-data`, `maintenance`,
+`strategy-evaluation` and `backtest-execution` processors are registered; the remaining worker
+folders are placeholders. `strategy-evaluation` and `backtest-execution` are operator-initiated and
+unscheduled, with concurrency 1.
 
 ## Data model
 
-- 59 logical tables and one materialized view (`mv_instrument_daily_stats`).
-- Migrations `0000`–`0024`. `0001`–`0024` are hand-written SQL; the runner records SHA-256
+- 60 logical tables and one materialized view (`mv_instrument_daily_stats`).
+- Migrations `0000`–`0028`. `0001`–`0028` are hand-written SQL; the runner records SHA-256
   checksums and refuses to run an edited applied migration.
 - Candle partitions cover 2022-01 through 2027-03 (63 partitions). Quote partitions cover 2026-01
   through 2027-03 (15 partitions). `ensure_market_partitions()` extends them.
@@ -164,9 +173,12 @@ Schedules run in `Asia/Kolkata` (`apps/worker/src/schedulers/market.scheduler.ts
   provider-omission instrument-days that were excluded from the run instead of evaluated.
   `signals` stores research rows scoped by `evaluation_run_id`; the live scope
   (`trading_session_id`) remains reserved for R5.
-- Reserved R4–R8 tables (`backtest_*`, `risk_decisions`, `orders`, `order_events`, `fills`,
-  `positions`, `trade_costs`, `round_trip_trades`, reconciliations, promotion reviews) exist and are
-  empty or unused.
+- R4 owns `backtest_runs`, `backtest_windows`, `backtest_trades`, `backtest_order_intents`,
+  `backtest_equity_curve`, `backtest_metrics` and `strategy_promotion_reviews`. Every window starts
+  at the run's `initial_capital`; trades are written only after the exit fill; intents keep the
+  unfilled/cancelled audit trail.
+- Reserved R5–R8 tables (`risk_decisions`, `orders`, `order_events`, `fills`, `positions`,
+  `trade_costs`, `round_trip_trades`, reconciliations) exist and are empty or unused.
 
 ### Migration history
 
@@ -198,12 +210,17 @@ Schedules run in `Asia/Kolkata` (`apps/worker/src/schedulers/market.scheduler.ts
 | `0023_drop_accounts_base_currency` | Dropped the unused `accounts.base_currency`. |
 | `0024_r3_evaluation_exclusions` | Added the provider-omission exclusion ledger. |
 | `0025_merge_legacy_strategy_version` | Merged the R1 `r1-seed` version into the runnable version on databases that had both. |
+| `0026_r4_backtesting` | Run/window columns, active-run index, trade tightening, `backtest_order_intents`, equity/metrics window scoping, promotion-review index, cost/slippage config and job/stage checks. |
+| `0027_r4_backtest_artifacts_deletable` | Removed the R1 no-delete triggers from the R4 artifact tables so `prepare` can replace a run and create can roll back. |
+| `0028_drop_backtest_run_name` | Dropped the user-supplied run name; the UI derives a label. |
 
 The seed creates the admin operator, one Upstox account, NSE/BSE exchanges, 51 sync targets (the
 NIFTY 50 index and 50 cash equities), primary Upstox mappings, a 2022–2027 reviewed calendar
 fixture, one runnable `orb-15m` strategy version (`opening-range-breakout@1.0.0`) with
-parameter/risk/system configuration versions and their bindings, and one `instrument_data_status`
-row per target. Fresh databases get version 1 directly; an upgraded R1/R2 database keeps its
+parameter/risk/system configuration versions and their bindings, the `cost_model/nse-cash-intraday`
+v1 and `slippage_model/nse-cash-intraday` v1 configuration versions with `cost`/`slippage` bindings,
+and one `instrument_data_status` row per target. Fresh databases get version 1 directly; an
+upgraded R1/R2 database keeps its
 immutable legacy version 1 and gets the fallback runnable version, which migration `0025` merges
 when both versions already exist.
 
@@ -247,6 +264,40 @@ when both versions already exist.
 precedence, and `succeeded` is not `complete`. The catalog is a read model over stored evidence and
 is never computed on read.
 
+## Backtesting (R4)
+
+- `packages/contracts/backtesting` owns the pure vocabulary and math: suite/window planning, fill
+  rules, the versioned NSE cash-intraday cost model, slippage, corporate-action adjustment, equity,
+  metrics, promotion gates and API/UI shapes. `packages/backtesting` re-exports it and adds the
+  simulated execution port.
+- `packages/strategies/opening-range-breakout/session-book.ts` is the single ORB session loop. R3
+  injects the fill-at-limit port; R4 injects the next-bar conservative port. There is no second ORB
+  implementation.
+- A `single` run creates one window. A `suite` run uses the fixed `r4-2026-12` preset: development
+  (2022–2024), validation (2025), holdout (2026-01-01–2026-09-30), seven contiguous 3-month
+  walk-forward windows over validation+holdout, and one 1.5x-slippage stress window over the
+  holdout. Eleven windows start independently at `initial_capital`.
+- Fill model: a five-minute signal fills against the next one-minute bar; the entry is capped at
+  the decision close plus protection and adverse ticks and cancels when the bar opens beyond the
+  cap. Stops are evaluated before targets, gaps fill at the adverse open, and EOD exits at 15:15.
+  There are no partial fills, random rejections or parameter searches.
+- Costs: brokerage 0.03% capped at ₹20, STT 0.025% on sell, exchange 0.00297%, SEBI 0.0001%, stamp
+  0.003% on buy, GST 18% on brokerage+exchange+SEBI, no DP charge. Each component is rounded to
+  paise before GST. Slippage is 1 tick + 1 spread tick per side, and 3 ticks in the stress window.
+- The worker replays day-major: one candle load per trading day, then every window containing that
+  day advances. It persists trades, intents, one equity point per window-day, per-window metrics,
+  pooled run metrics (development+validation+holdout) and five draft promotion reviews.
+- Promotion gates match `context/backtesting.md`: 200 holdout trades, positive net expectancy,
+  profit factor 1.2, drawdown 8%, 70% positive walk-forward windows, positive stress expectancy.
+  `historical_constituents` is `blocked` because no point-in-time NIFTY 50 snapshot exists;
+  `paper_trading` and `actual_execution` are `not_evaluated` until R7/R8. An admin confirms
+  `passed`/`failed`/`waived`; a failed or blocked gate must be waived with a note before a pass.
+- Every run records `universeBasis=current_constituents` and `tickSizeBasis=current`. Corporate
+  split/bonus factors are applied to history; unadjustable actions exclude the instrument from the
+  window.
+- R4 writes no `signals` rows and no order, fill or position row. `backtest_order_intents` is a
+  simulation audit trail, not an order ledger.
+
 ## Job observability
 
 - `job_runs` and `job_run_events` are written by the worker's `JobTrackingService`.
@@ -266,22 +317,27 @@ is never computed on read.
 - `CONFIG_ENCRYPTION_KEY` drives AES-256-GCM credential encryption. The API returns credential
   metadata only, never ciphertext.
 - Versioned configuration: `configuration_versions` plus `strategy_config_bindings`; a strategy
-  version must have a `parameters` binding.
-- `TRADING_MODE` defaults to `offline`; the R2 example uses `research`. `assertResearchMode()`
-  runs at API and worker startup, and the API also refuses when an active account is outside the
-  accepted modes.
+  version must have a `parameters` binding and the runnable `orb-15m` version also binds `risk`,
+  `cost` and `slippage`. The configuration types include `cost_model` and `slippage_model`.
+- `TRADING_MODE` defaults to `offline`; the example uses `research`. `assertResearchMode()` accepts
+  `offline`, `research` and `backtesting` and refuses `paper`/`live` at API and worker startup. The
+  API also refuses when an active account is outside the accepted modes.
 - `JWT_SECRET` and `JWT_EXPIRES_IN` exist for compatibility but sessions do not use JWTs.
 
 ## Verification and tests
 
 - `pnpm lint` runs Oxlint across all projects and `scripts/check-boundaries.mjs`.
-- `pnpm db:verify` expects 59 logical tables, one materialized view, at least 63 candle partitions,
+- `pnpm db:verify` expects 60 logical tables, one materialized view, at least 63 candle partitions,
   at least 15 quote partitions, 51 sync targets with status rows and primary mappings, 2191
-  calendar days in 2022–2027, valid tick sizes, the evaluation tables/indexes, the seven dropped
-  columns absent, exactly one runnable `orb-15m` version active and bound, exactly one NIFTY 50
-  index and zero live orders.
+  calendar days in 2022–2027, valid tick sizes, the evaluation and backtest tables/indexes, the
+  seven dropped R3 columns absent, exactly one runnable `orb-15m` version active and bound, the
+  cost and slippage configuration versions bound to it, the `backtest-execution`/`windows` checks,
+  exactly one NIFTY 50 index and zero live orders.
 - Integration tests start `postgres:17-alpine` through testcontainers and run migrations plus the
-  seed.
+  seed. The R4 suite covers a single window, an eleven-window shortened suite, idempotent retry,
+  cancellation and a failed window.
+- The local real-data R4 proof pins `RELIANCE`; the other sync targets do not have in-range
+  one-minute history in the development database.
 - Broker-contract tests assert that the API does not import order, position or trading modules, that
   the Upstox adapter has no order method, and that placeholder order controllers have no routes.
 - The Playwright suite is a single dashboard smoke test until a later release asks for more.
@@ -295,10 +351,19 @@ is never computed on read.
 - Metrics, alerting, retention policy for candles/quotes and the net-equity formula are not
   implemented.
 - R3 delivers a session-scoped strategy contract, a static registry, the pure ORB evaluator, the
-  research evaluation job and the evaluation dashboard. R4–R9 remain unimplemented.
-- The R3 real-data gate is open: a real evaluation needs complete NIFTY 50 index coverage for the
+  research evaluation job and the evaluation dashboard. R4 delivers the shared session book,
+  simulated fills, costs, equity, metrics, promotion reviews, the worker pipeline, the API and the
+  backtest dashboard. R5–R9 remain unimplemented.
+- The R3/R4 real-data gate is open: a real run needs complete NIFTY 50 index coverage for the
   chosen range. The synthetic testcontainers proof covers the persistence path; a real run records
-  `index_*` reasons when the index is incomplete.
+  `index_*` skips when the index is incomplete.
+- R4 cannot claim a historically accurate NIFTY 50. Every run is labelled
+  `universeBasis=current_constituents` and the `historical_constituents` promotion gate remains
+  blocked until a reviewed point-in-time snapshot exists or an admin waives it with a note.
+- R4 cost rates are seeded defaults, not exchange law; confirm them against the broker contract
+  note before any live release. Historical tick sizes, partial fills, participation caps and a
+  market-impact model are not reconstructed.
+- Daily loss and max drawdown are measured, not enforced in R4. Enforcement belongs to R5.
 - Run creation accepts only sync-target equities that are fully covered for the range. A classified
   provider omission (`provider_gap` + `classification=provider_omission`) is exempt: it neither
   disqualifies the instrument nor produces a result row. Those instrument-days are written to
@@ -316,6 +381,7 @@ is never computed on read.
 - `docs/operations/job-ledger.md` — job and event contract.
 - `docs/operations/system-issues.md` — issue ledger and clear-on-success rules.
 - `docs/operations/catalog-status.md` — fetch/data status precedence.
+- `docs/operations/backtesting.md` — R4 suite, fill, cost, gate, pipeline and limitation runbook.
 - `docs/operations/schema-column-audit.md` — column-level cleanup record.
 - `docs/architecture/README.md` and `docs/architecture/adr-0001-pnpm-nx-monorepo.md` — boundaries
   and the monorepo decision.

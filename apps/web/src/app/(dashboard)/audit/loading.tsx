@@ -4,6 +4,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 export default function Loading() {
   return (
     <TablePageSkeleton
+      className="pt-6"
       filters={<Skeleton className="h-8 w-32 rounded-md" />}
       footer={<PaginationSkeleton mode="offset" />}
       columns={[

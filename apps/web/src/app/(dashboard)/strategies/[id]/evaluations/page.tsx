@@ -76,7 +76,7 @@ export default async function StrategyEvaluationsPage({
   const hasFilters = Boolean(query.status || query.runFrom || query.runTo);
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="flex h-full min-h-0 flex-col pt-6">
       <PageMeta
         title={`${strategy.code} · Evaluations`}
         description="Research evaluation runs, their status and signal counts."

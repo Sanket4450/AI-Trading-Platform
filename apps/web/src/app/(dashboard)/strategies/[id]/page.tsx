@@ -58,7 +58,7 @@ export default async function StrategyDetailPage({
   );
 
   return (
-    <div>
+    <div className="pt-6">
       <PageMeta
         title={`${detail.code} · Strategy`}
         description="Versions, parameter bindings and activation state for this strategy."
