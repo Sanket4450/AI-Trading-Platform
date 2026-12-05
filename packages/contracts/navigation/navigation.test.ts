@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { backLinkFor, detailHref, originHref, safeReturnPath } from './navigation.utils.js';
+import {
+  backLinkFor,
+  detailHref,
+  originHref,
+  safeReturnPath,
+  withQueryParam,
+} from './navigation.utils.js';
 
 describe('originHref', () => {
   it('keeps repeated filter values and drops the navigation marker', () => {
@@ -23,6 +29,22 @@ describe('detailHref', () => {
     expect(detailHref('/instruments/abc', '/instruments?search=infy')).toBe(
       '/instruments/abc?from=%2Finstruments%3Fsearch%3Dinfy',
     );
+  });
+});
+
+describe('withQueryParam', () => {
+  it('keeps the current filters when adding a result flag', () => {
+    expect(withQueryParam('/instruments?search=infy&dataStatus=complete', 'queued', '1')).toBe(
+      '/instruments?search=infy&dataStatus=complete&queued=1',
+    );
+  });
+
+  it('adds a query string to a bare path', () => {
+    expect(withQueryParam('/instruments', 'queued', '1')).toBe('/instruments?queued=1');
+  });
+
+  it('replaces an existing value instead of duplicating it', () => {
+    expect(withQueryParam('/instruments?error=old', 'error', 'new')).toBe('/instruments?error=new');
   });
 });
 

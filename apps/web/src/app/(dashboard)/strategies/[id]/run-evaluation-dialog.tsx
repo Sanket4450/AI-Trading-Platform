@@ -5,7 +5,7 @@ import { Play } from 'lucide-react';
 import { apiRequest } from '@/lib/api-browser';
 import { apiErrorMessage } from '@ai-trading/contracts';
 import { formString } from '@ai-trading/contracts';
-import { sortEvaluationInstruments } from '@ai-trading/contracts';
+import { evaluationInstrumentReadinessHint, sortEvaluationInstruments } from '@ai-trading/contracts';
 import { toIsoDate } from '@ai-trading/contracts';
 import { useFormMutation } from '@/lib/use-form-mutation';
 import { FormDialog } from '@/components/dashboard/form-dialog';
@@ -17,7 +17,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import type {
-  EvaluationInstrumentEligibility,
   EvaluationInstrumentList,
   EvaluationRun,
   RunnableVersion,
@@ -27,15 +26,6 @@ function defaultRange(): { from: string; to: string } {
   const to = new Date();
   const from = new Date(to.getTime() - 60 * 24 * 60 * 60 * 1000);
   return { from: toIsoDate(from), to: toIsoDate(to) };
-}
-
-function readinessHint(instrument: EvaluationInstrumentEligibility): string {
-  if (instrument.status === 'eligible') return 'Complete';
-  if (instrument.status === 'eligible_with_provider_gaps') {
-    return `${instrument.providerGapDays} provider gap${instrument.providerGapDays === 1 ? '' : 's'}`;
-  }
-  if (instrument.status === 'no_data') return 'No data';
-  return `${instrument.unresolvedDays} unresolved`;
 }
 
 export function RunEvaluationDialog({
@@ -90,7 +80,7 @@ export function RunEvaluationDialog({
         value: instrument.id,
         label: instrument.symbol,
         description: instrument.name,
-        hint: readinessHint(instrument),
+        hint: evaluationInstrumentReadinessHint(instrument),
         disabled: !instrument.selectable,
       })),
     [eligibility],

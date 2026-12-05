@@ -1,4 +1,4 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsDateString, IsIn, IsOptional, IsUUID } from 'class-validator';
 import { OffsetQueryDto } from '../../../common/pagination/pagination.dto.js';
 import {
@@ -51,6 +51,16 @@ export class BacktestWindowQueryDto {
   @IsOptional()
   @IsUUID()
   windowId?: string;
+}
+
+export class BacktestInstrumentQueryDto {
+  @ApiProperty({ type: String, format: 'date', example: '2022-01-01' })
+  @IsDateString()
+  fromDate!: string;
+
+  @ApiProperty({ type: String, format: 'date', example: '2026-09-30' })
+  @IsDateString()
+  toDate!: string;
 }
 
 export class BacktestTradeQueryDto extends OffsetQueryDto {

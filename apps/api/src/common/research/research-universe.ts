@@ -1,6 +1,7 @@
 import { UnprocessableEntityException } from '@nestjs/common';
 import { assessCoverageReadiness } from '@ai-trading/domain';
 import type { InstrumentCoverageReadiness } from '@ai-trading/domain';
+import type { EvaluationInstrumentList } from '@ai-trading/contracts';
 import {
   getCoverageInRange,
   getNifty50IndexInstruments,
@@ -52,6 +53,71 @@ export async function researchCoverageReadiness(
     );
   }
   return { readinessById };
+}
+
+/** Every sync-target equity with its range readiness, plus the NIFTY 50 index rows. */
+export async function researchInstrumentEligibility(
+  fromDate: string,
+  toDate: string,
+  tradingDays: string[],
+): Promise<EvaluationInstrumentList> {
+  const equities = await getSyncTargetEquities();
+  const indexInstruments = await getNifty50IndexInstruments();
+  const index = indexInstruments.length === 1 ? indexInstruments[0]! : null;
+
+  const ids = [
+    ...equities.map((equity) => equity.id),
+    ...(index ? [index.id] : []),
+  ];
+  const { readinessById } = await researchCoverageReadiness(
+    ids,
+    fromDate,
+    toDate,
+    tradingDays,
+  );
+
+  const instruments = equities.map((equity) => {
+    const readiness = readinessById.get(equity.id)!;
+    return {
+      id: equity.id,
+      symbol: equity.symbol,
+      name: equity.name,
+      ...readiness,
+      selectable:
+        readiness.status === 'eligible' ||
+        readiness.status === 'eligible_with_provider_gaps',
+    };
+  });
+  const indexReadiness = index ? readinessById.get(index.id)! : null;
+
+  return {
+    fromDate,
+    toDate,
+    tradingDays: tradingDays.length,
+    eligibleCount: instruments.filter((instrument) => instrument.selectable)
+      .length,
+    instruments,
+    index:
+      index && indexReadiness
+        ? {
+            id: index.id,
+            symbol: index.symbol,
+            status: indexReadiness.status,
+            tradingDays: indexReadiness.tradingDays,
+            completeDays: indexReadiness.completeDays,
+            providerGapDays: indexReadiness.providerGapDays,
+            unresolvedDays: indexReadiness.unresolvedDays,
+          }
+        : {
+            id: null,
+            symbol: null,
+            status: 'no_data',
+            tradingDays: tradingDays.length,
+            completeDays: 0,
+            providerGapDays: 0,
+            unresolvedDays: tradingDays.length,
+          },
+  };
 }
 
 /** Sync-target equities with complete coverage, plus the pinned NIFTY 50 index. */

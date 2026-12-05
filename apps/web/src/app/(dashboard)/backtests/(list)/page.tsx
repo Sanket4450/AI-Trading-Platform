@@ -117,25 +117,26 @@ export default async function BacktestsPage({
         className="min-h-0 flex-1"
         summary={
           <TableSummary
+            className="flex-nowrap"
             items={[
               { label: 'Total runs', value: formatNumber(summary.total), hint: 'Filtered' },
               {
-                label: 'Queued / running',
-                value: `${formatNumber(summary.queued)} / ${formatNumber(summary.running)}`,
+                label: 'Running',
+                value: formatNumber(summary.running),
                 hint: 'Active',
                 tone: 'info',
               },
               {
-                label: 'Completed',
-                value: formatNumber(summary.completed),
-                hint: 'Finished cleanly',
-                tone: 'success',
+                label: 'Failed',
+                value: formatNumber(summary.failed),
+                hint: 'Terminal errors',
+                tone: 'danger',
               },
               {
-                label: 'Failed / cancelled',
-                value: `${formatNumber(summary.failed)} / ${formatNumber(summary.cancelled)}`,
-                hint: 'Terminal without completion',
-                tone: summary.failed > 0 ? 'danger' : 'default',
+                label: 'Cancelled',
+                value: formatNumber(summary.cancelled),
+                hint: 'Stopped early',
+                tone: 'warning',
               },
             ]}
           />

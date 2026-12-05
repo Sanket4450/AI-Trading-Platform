@@ -13,7 +13,7 @@ import { readCursorValue, readLimit, readOffset } from '@ai-trading/contracts';
 import { formatDate, formatNumber } from '@ai-trading/contracts';
 import { label } from '@ai-trading/contracts';
 import { displayStatus, statusTone } from '@ai-trading/contracts';
-import { backLinkFor } from '@ai-trading/contracts';
+import { backLinkFor, detailHref } from '@ai-trading/contracts';
 import { PageMeta } from '@/components/shell/page-meta';
 import { LiveJobRefresh } from '@/components/dashboard/live-job-refresh';
 import { StatCard, StatGrid } from '@/components/dashboard/stat-card';
@@ -68,6 +68,7 @@ export default async function InstrumentDetailPage({
   const queryParams = await searchParams;
   const fromParam = queryParams.from;
   const back = backLinkFor(fromParam, '/instruments');
+  const detailReturnTo = detailHref(`/instruments/${id}`, back.href);
   const actionsOffset = readOffset(queryParams.actionsOffset);
 
   const services = queryParams.service
@@ -137,7 +138,7 @@ export default async function InstrumentDetailPage({
         actions={
           <InstrumentDetailActions
             detail={detail}
-            returnTo={`/instruments/${detail.instrumentId}`}
+            returnTo={detailReturnTo}
           />
         }
       />
@@ -169,7 +170,7 @@ export default async function InstrumentDetailPage({
         />
       </StatGrid>
 
-      <InstrumentJobProgress initial={latestJob} returnTo={`/instruments/${detail.instrumentId}`} />
+      <InstrumentJobProgress initial={latestJob} returnTo={detailReturnTo} />
 
       {/*
         The right column is absolutely positioned on xl so the month grid alone sets the row

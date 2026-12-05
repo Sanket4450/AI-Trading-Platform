@@ -19,12 +19,10 @@ import {
   getEvaluationRun,
   getEvaluationRunRiskConfiguration,
   getEvaluationRunSummary,
-  getNifty50IndexInstruments,
   getSignalForStrategy,
   getStrategy,
   getStrategySummary,
   getStrategyVersion,
-  getSyncTargetEquities,
   getTradingCalendarBounds,
   getTradingDaysInRange,
   listActiveResearchAccounts,
@@ -47,7 +45,7 @@ import {
   validateStrategyParameters,
 } from '@ai-trading/strategies';
 import {
-  researchCoverageReadiness,
+  researchInstrumentEligibility,
   resolveResearchUniverse,
 } from '../../common/research/research-universe.js';
 import { offsetPage } from '../../common/pagination/page.js';
@@ -414,65 +412,11 @@ export class StrategiesService {
     if (!strategy) throw new NotFoundException('Strategy not found');
 
     const days = await this.validateRunDates(query.fromDate, query.toDate);
-    const tradingDays = days.map((day) => day.tradingDate);
-    const equities = await getSyncTargetEquities();
-    const indexInstruments = await getNifty50IndexInstruments();
-    const index = indexInstruments.length === 1 ? indexInstruments[0]! : null;
-
-    const ids = [
-      ...equities.map((equity) => equity.id),
-      ...(index ? [index.id] : []),
-    ];
-    const { readinessById } = await researchCoverageReadiness(
-      ids,
+    return researchInstrumentEligibility(
       query.fromDate,
       query.toDate,
-      tradingDays,
+      days.map((day) => day.tradingDate),
     );
-
-    const instruments = equities.map((equity) => {
-      const readiness = readinessById.get(equity.id)!;
-      return {
-        id: equity.id,
-        symbol: equity.symbol,
-        name: equity.name,
-        ...readiness,
-        selectable:
-          readiness.status === 'eligible' ||
-          readiness.status === 'eligible_with_provider_gaps',
-      };
-    });
-    const indexReadiness = index ? readinessById.get(index.id)! : null;
-    const indexDto =
-      index && indexReadiness
-        ? {
-            id: index.id,
-            symbol: index.symbol,
-            status: indexReadiness.status,
-            tradingDays: indexReadiness.tradingDays,
-            completeDays: indexReadiness.completeDays,
-            providerGapDays: indexReadiness.providerGapDays,
-            unresolvedDays: indexReadiness.unresolvedDays,
-          }
-        : {
-            id: null,
-            symbol: null,
-            status: 'no_data' as const,
-            tradingDays: tradingDays.length,
-            completeDays: 0,
-            providerGapDays: 0,
-            unresolvedDays: tradingDays.length,
-          };
-
-    return {
-      fromDate: query.fromDate,
-      toDate: query.toDate,
-      tradingDays: tradingDays.length,
-      eligibleCount: instruments.filter((instrument) => instrument.selectable)
-        .length,
-      instruments,
-      index: indexDto,
-    };
   }
 
   async listEvaluationExclusions(

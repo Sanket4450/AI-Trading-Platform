@@ -69,7 +69,10 @@ export type {
   StrategyVersion,
 } from './strategies/strategies.types.js';
 export { DEFAULT_PARAMETER_SCHEMA } from './strategies/strategies.constants.js';
-export { sortEvaluationInstruments } from './strategies/strategies.utils.js';
+export {
+  evaluationInstrumentReadinessHint,
+  sortEvaluationInstruments,
+} from './strategies/strategies.utils.js';
 
 export type {
   ConfigurationDiff,
@@ -235,6 +238,7 @@ export {
   routeMetaFor,
   safeReturnPath,
   searchParamsToQuery,
+  withQueryParam,
 } from './navigation/navigation.utils.js';
 
 export type { PaginationHrefInput } from './pagination/pagination.types.js';
@@ -345,6 +349,7 @@ export type {
 } from './ui/ui.types.js';
 export {
   BADGE_TONE_CLASSES,
+  DATE_RANGE_PRESET_DAYS,
   EMAIL_PATTERN,
   EVENT_TYPE_DOT_CLASSES,
   EVENT_TYPE_TEXT_CLASSES,

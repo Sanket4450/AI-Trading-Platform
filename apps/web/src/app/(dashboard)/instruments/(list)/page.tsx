@@ -193,7 +193,7 @@ export default async function InstrumentsPage({ searchParams }: { searchParams: 
                     </TableCell>
                     <InstrumentRowActions
                       row={row}
-                      returnTo="/instruments"
+                      returnTo={from}
                       viewHref={detailHref(`/instruments/${row.instrumentId}`, from)}
                     />
                   </TableRow>

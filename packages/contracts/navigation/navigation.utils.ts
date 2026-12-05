@@ -34,6 +34,15 @@ export function originHref(pathname: string, searchParams: RouteSearchParams = {
   return query ? `${pathname}?${query}` : pathname;
 }
 
+/** Adds or replaces one query parameter without dropping the page's current filter state. */
+export function withQueryParam(href: string, key: string, value: string): string {
+  const [pathname = '', query = ''] = href.split('?');
+  const params = new URLSearchParams(query);
+  params.set(key, value);
+  const next = params.toString();
+  return next ? `${pathname}?${next}` : pathname;
+}
+
 /** Detail-page link that remembers the origin page so it can restore its filters. */
 export function detailHref(pathname: string, from: string): string {
   const separator = pathname.includes('?') ? '&' : '?';

@@ -588,6 +588,25 @@ describe('read endpoints', () => {
     });
   });
 
+  it('lists instrument readiness for a suite-length range', async () => {
+    const { service } = harness();
+
+    const result = await service.instruments({
+      fromDate: '2022-01-01',
+      toDate: '2026-09-30',
+    });
+
+    expect(db.getTradingDaysInRange).toHaveBeenCalledWith(
+      '2022-01-01',
+      '2026-09-30',
+    );
+    expect(result.instruments).toEqual([
+      expect.objectContaining({ symbol: 'RELIANCE', selectable: true }),
+    ]);
+    expect(result.eligibleCount).toBe(1);
+    expect(result.index.symbol).toBe('NIFTY 50');
+  });
+
   it('maps trade and intent filters to their repositories', async () => {
     const { service } = harness();
     db.listBacktestTrades.mockResolvedValue({ items: [], total: 0 });

@@ -66,10 +66,14 @@ import {
 } from '@ai-trading/strategies';
 import { ISO_DATE_PATTERN, type RequestMeta } from '@ai-trading/contracts';
 import { offsetPage } from '../../common/pagination/page.js';
-import { resolveResearchUniverse } from '../../common/research/research-universe.js';
+import {
+  researchInstrumentEligibility,
+  resolveResearchUniverse,
+} from '../../common/research/research-universe.js';
 import type { CreateBacktestDto } from './dto/create-backtest.dto.js';
 import type {
   BacktestEquityQueryDto,
+  BacktestInstrumentQueryDto,
   BacktestIntentQueryDto,
   BacktestMetricsQueryDto,
   BacktestRunQueryDto,
@@ -218,6 +222,43 @@ export class BacktestsService {
       fromDate: query.from,
       toDate: query.to,
     });
+  }
+
+  /** Coverage readiness for the run dialog; the suite range is longer than an R3 evaluation. */
+  async instruments(query: BacktestInstrumentQueryDto) {
+    const { fromDate, toDate } = query;
+    if (!ISO_DATE_PATTERN.test(fromDate) || !ISO_DATE_PATTERN.test(toDate)) {
+      throw new BadRequestException('fromDate and toDate must be YYYY-MM-DD');
+    }
+    if (fromDate > toDate) {
+      throw new BadRequestException('fromDate must be on or before toDate');
+    }
+    const today = istClock(new Date()).date;
+    if (toDate > today) {
+      throw new BadRequestException('toDate cannot be in the future');
+    }
+    const calendar = await getTradingCalendarBounds();
+    if (
+      !calendar.fromDate ||
+      !calendar.toDate ||
+      fromDate < calendar.fromDate ||
+      toDate > calendar.toDate
+    ) {
+      throw new BadRequestException(
+        'The date range is outside the loaded NSE calendar',
+      );
+    }
+    const days = await getTradingDaysInRange(fromDate, toDate);
+    if (days.length === 0) {
+      throw new BadRequestException(
+        'The date range contains no NSE trading day',
+      );
+    }
+    return researchInstrumentEligibility(
+      fromDate,
+      toDate,
+      days.map((day) => day.tradingDate),
+    );
   }
 
   async detail(id: string) {

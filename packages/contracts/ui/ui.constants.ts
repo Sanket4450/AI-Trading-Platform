@@ -89,6 +89,9 @@ export const TOAST_FLAGS = ['error', ...Object.keys(TOAST_SUCCESS_FLAGS)] as con
 
 export const SELECT_EMPTY_VALUE = '__empty__';
 
+/** Quick date-range presets offered by the shared table filter on every page. */
+export const DATE_RANGE_PRESET_DAYS = [7, 30] as const;
+
 /** Zero-padded hour and minute options for the shared date-time picker. */
 export const PICKER_HOUR_OPTIONS = Array.from({ length: 24 }, (_, hour) =>
   String(hour).padStart(2, '0'),

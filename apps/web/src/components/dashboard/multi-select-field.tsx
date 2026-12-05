@@ -126,7 +126,7 @@ export function MultiSelectField({
                     title={option.description}
                     onClick={() => toggle(option.value)}
                     className={cn(
-                      'hover:bg-muted flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left transition-colors',
+                      'hover:bg-muted flex w-full cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-left transition-colors',
                       isSelected && 'bg-muted/60',
                       option.disabled &&
                         'cursor-not-allowed opacity-55 hover:bg-transparent',

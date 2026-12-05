@@ -5,10 +5,10 @@ import { Play } from 'lucide-react';
 import { apiRequest } from '@/lib/api-browser';
 import {
   apiErrorMessage,
+  evaluationInstrumentReadinessHint,
   formString,
   sortEvaluationInstruments,
   toIsoDate,
-  type EvaluationInstrumentEligibility,
   type EvaluationInstrumentList,
 } from '@ai-trading/contracts';
 import { BACKTEST_SUITE_PRESET, type BacktestRunDetail } from '@ai-trading/contracts/backtesting';
@@ -39,15 +39,6 @@ function presetRange(windowType: SingleWindowType): { from: string; to: string }
   return preset ? { from: preset.fromDate, to: preset.toDate } : null;
 }
 
-function readinessHint(instrument: EvaluationInstrumentEligibility): string {
-  if (instrument.status === 'eligible') return 'Complete';
-  if (instrument.status === 'eligible_with_provider_gaps') {
-    return `${instrument.providerGapDays} provider gap${instrument.providerGapDays === 1 ? '' : 's'}`;
-  }
-  if (instrument.status === 'no_data') return 'No data';
-  return `${instrument.unresolvedDays} unresolved`;
-}
-
 export function NewBacktestDialog({
   versions,
   parameterConfigs,
@@ -67,13 +58,10 @@ export function NewBacktestDialog({
   const [windowType, setWindowType] = useState<SingleWindowType>('custom');
   const [fromDate, setFromDate] = useState(range.from);
   const [toDate, setToDate] = useState(range.to);
-  const [strategyVersionId, setStrategyVersionId] = useState(versions[0]?.id ?? '');
   const [eligibility, setEligibility] = useState<EvaluationInstrumentList | null>(null);
   const [eligibilityError, setEligibilityError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const selectedVersion = versions.find((version) => version.id === strategyVersionId);
-  const selectedStrategyId = selectedVersion?.strategyId ?? null;
   const preset = presetRange(windowType);
   const coverageFrom =
     mode === 'suite' ? SUITE_FROM : windowType === 'custom' ? fromDate : (preset?.from ?? '');
@@ -81,7 +69,7 @@ export function NewBacktestDialog({
     mode === 'suite' ? SUITE_TO : windowType === 'custom' ? toDate : (preset?.to ?? '');
 
   useEffect(() => {
-    if (!open || !selectedStrategyId || !coverageFrom || !coverageTo) {
+    if (!open || !coverageFrom || !coverageTo) {
       setEligibility(null);
       return;
     }
@@ -94,10 +82,9 @@ export function NewBacktestDialog({
       setLoading(true);
       setEligibilityError(null);
       const params = new URLSearchParams({ fromDate: coverageFrom, toDate: coverageTo });
-      apiRequest<EvaluationInstrumentList>(
-        `/strategies/${selectedStrategyId}/evaluation-instruments?${params.toString()}`,
-        { signal: controller.signal },
-      )
+      apiRequest<EvaluationInstrumentList>(`/backtests/instruments?${params.toString()}`, {
+        signal: controller.signal,
+      })
         .then((result) => setEligibility(result))
         .catch((error: unknown) => {
           if (controller.signal.aborted) return;
@@ -112,7 +99,7 @@ export function NewBacktestDialog({
       controller.abort();
       clearTimeout(timer);
     };
-  }, [open, selectedStrategyId, coverageFrom, coverageTo]);
+  }, [open, coverageFrom, coverageTo]);
 
   const instrumentOptions = useMemo(
     () =>
@@ -120,7 +107,7 @@ export function NewBacktestDialog({
         value: instrument.id,
         label: instrument.symbol,
         description: instrument.name,
-        hint: readinessHint(instrument),
+        hint: evaluationInstrumentReadinessHint(instrument),
         disabled: !instrument.selectable,
       })),
     [eligibility],
@@ -222,7 +209,6 @@ export function NewBacktestDialog({
           name="strategyVersionId"
           defaultValue={versions[0]?.id ?? ''}
           options={versions.map((version) => ({ value: version.id, label: version.label }))}
-          onValueChange={setStrategyVersionId}
         />
       </FormField>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -329,7 +315,7 @@ export function NewBacktestDialog({
           {loading
             ? 'Checking coverage for this range…'
             : eligibility
-              ? `${eligibility.eligibleCount} of ${eligibility.instruments.length} sync-target equities are fully covered for ${eligibility.fromDate} → ${eligibility.toDate}. Provider gaps are excluded, never inferred.`
+              ? `${eligibility.eligibleCount} of ${eligibility.instruments.length} sync-target equities are usable for ${eligibility.fromDate} → ${eligibility.toDate}. Classified provider gaps are exempt; every other missing or partial day blocks an instrument.`
               : 'Choose a valid range to load coverage.'}
         </p>
         {eligibility && eligibility.index.unresolvedDays > 0 ? (

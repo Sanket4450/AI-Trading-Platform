@@ -27,7 +27,13 @@ import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { SelectField, type SelectOption } from '@/components/dashboard/form-select';
 import { cn } from '@/lib/utils';
-import { atNoonDate, formatShortDate, parseIsoDate, toIsoDate } from '@ai-trading/contracts';
+import {
+  atNoonDate,
+  DATE_RANGE_PRESET_DAYS,
+  formatShortDate,
+  parseIsoDate,
+  toIsoDate,
+} from '@ai-trading/contracts';
 
 /**
  * One-row filter bar. Every control in a table header must render through this form so filtering
@@ -405,7 +411,7 @@ export function DateRangeFilter({
           />
           <div className="border-border/70 flex flex-wrap items-center justify-between gap-2 border-t p-2">
             <div className="flex flex-wrap items-center gap-1">
-              {[7, 30, 90].map((days) => (
+              {DATE_RANGE_PRESET_DAYS.map((days) => (
                 <Button
                   key={days}
                   type="button"

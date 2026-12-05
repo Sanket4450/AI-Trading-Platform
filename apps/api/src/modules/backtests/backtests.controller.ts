@@ -35,6 +35,7 @@ import { CreateBacktestDto } from './dto/create-backtest.dto.js';
 import { ConfirmPromotionReviewDto } from './dto/confirm-promotion.dto.js';
 import {
   BacktestEquityQueryDto,
+  BacktestInstrumentQueryDto,
   BacktestIntentQueryDto,
   BacktestMetricsQueryDto,
   BacktestRunQueryDto,
@@ -52,6 +53,7 @@ import {
   BacktestTradeListResponseDto,
   BacktestWindowDto,
 } from './dto/backtest-response.dto.js';
+import { EvaluationInstrumentListResponseDto } from '../strategies/dto/evaluation-response.dto.js';
 
 function assertAdmin(user: AuthenticatedUser): void {
   if (user.role !== 'admin') {
@@ -113,6 +115,21 @@ export class BacktestsController {
   @ApiOkResponse({ type: BacktestSummaryDto })
   summary(@Query() query: BacktestRunQueryDto) {
     return this.backtests.summary(query);
+  }
+
+  @Get('instruments')
+  @ApiOperation({
+    summary: 'List sync-target equities with range coverage readiness',
+    description:
+      'Uses the backtest range limits rather than the shorter research-evaluation window. Classified provider omissions are exempt; every other missing or partial day blocks the instrument.',
+  })
+  @ApiOkResponse({ type: EvaluationInstrumentListResponseDto })
+  @ApiUnprocessableEntityResponse({
+    type: ErrorResponseDto,
+    description: 'The range is outside the loaded NSE calendar',
+  })
+  instruments(@Query() query: BacktestInstrumentQueryDto) {
+    return this.backtests.instruments(query);
   }
 
   @Get(':id')

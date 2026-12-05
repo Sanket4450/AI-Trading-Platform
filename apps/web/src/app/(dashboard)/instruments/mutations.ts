@@ -3,6 +3,7 @@
 import { apiRequest } from '@/lib/api-browser';
 import { apiErrorMessage } from '@ai-trading/contracts';
 import { formString } from '@ai-trading/contracts';
+import { withQueryParam } from '@ai-trading/contracts';
 import { useFormMutation } from '@/lib/use-form-mutation';
 
 /** Forms submit one instrument; the API surface is per-instrument by design. */
@@ -37,8 +38,8 @@ export function useFetchInstruments() {
           },
         });
       },
-      successUrl: () => `${target}?queued=1`,
-      errorUrl: (error) => `${target}?error=${encodeURIComponent(apiErrorMessage(error))}`,
+      successUrl: () => withQueryParam(target, 'queued', '1'),
+      errorUrl: (error) => withQueryParam(target, 'error', apiErrorMessage(error)),
     };
   });
 }
@@ -50,8 +51,8 @@ export function useCancelInstrument() {
 
     return {
       request: () => apiRequest(`/instruments/${instrumentId}/fetch/cancel`, { method: 'POST' }),
-      successUrl: () => `${target}?cancelled=1`,
-      errorUrl: (error) => `${target}?error=${encodeURIComponent(apiErrorMessage(error))}`,
+      successUrl: () => withQueryParam(target, 'cancelled', '1'),
+      errorUrl: (error) => withQueryParam(target, 'error', apiErrorMessage(error)),
     };
   });
 }
@@ -67,8 +68,8 @@ export function useRecomputeStatus() {
           method: 'POST',
           body: {},
         }),
-      successUrl: () => `${target}?recomputed=1`,
-      errorUrl: (error) => `${target}?error=${encodeURIComponent(apiErrorMessage(error))}`,
+      successUrl: () => withQueryParam(target, 'recomputed', '1'),
+      errorUrl: (error) => withQueryParam(target, 'error', apiErrorMessage(error)),
     };
   });
 }

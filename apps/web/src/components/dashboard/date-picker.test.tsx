@@ -53,4 +53,15 @@ describe('table date filters', () => {
 
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
+
+  it('renders the common preset set on every page', async () => {
+    render(<DateRangeFilter />);
+
+    fireEvent.click(screen.getByRole('button', { name: /date range/i }));
+
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Last 7d' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Last 30d' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Last 90d' })).not.toBeInTheDocument();
+  });
 });
