@@ -9,6 +9,7 @@ export type {
   PublicUser,
   SessionUser,
 } from './auth/auth.types.js';
+export { userInitials } from './auth/auth.utils.js';
 
 export { CREDENTIAL_TYPES } from './accounts/accounts.constants.js';
 export type {

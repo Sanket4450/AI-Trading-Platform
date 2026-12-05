@@ -16,11 +16,11 @@ import {
 } from 'lucide-react';
 import { badgeVariants } from '@/components/ui/badge';
 import { ActionToast } from '@/components/dashboard/action-toast';
+import { AccountMenu } from '@/components/shell/account-menu';
 import { PageMetaProvider } from '@/components/shell/page-meta';
-import { SignOutButton } from '@/components/shell/sign-out-button';
 import { ThemeToggle } from '@/components/shell/theme-toggle';
 import { InfoTooltip } from '@/components/ui/info-tooltip';
-import { label, MODE_EXPLANATIONS } from '@ai-trading/contracts';
+import { MODE_EXPLANATIONS } from '@ai-trading/contracts';
 import { routeMetaFor } from '@ai-trading/contracts';
 import { cn } from '@/lib/utils';
 import type { SessionUser } from '@ai-trading/contracts';
@@ -115,19 +115,6 @@ export function AppShell({
                 );
               })}
             </nav>
-
-            <div className="border-border/70 bg-card/60 mt-auto rounded-xl border p-3">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">{user.displayName}</p>
-                  <p className="text-muted-foreground truncate text-xs">{user.email}</p>
-                  <p className="text-muted-foreground mt-1 text-[10px] uppercase tracking-wide">
-                    {label(user.role)}
-                  </p>
-                </div>
-                <SignOutButton />
-              </div>
-            </div>
           </aside>
 
           <div className="flex h-full min-w-0 flex-1 flex-col">
@@ -165,6 +152,7 @@ export function AppShell({
                     </button>
                   </InfoTooltip>
                   <ThemeToggle />
+                  <AccountMenu user={user} className="size-9" />
                 </div>
               </div>
 
@@ -187,19 +175,6 @@ export function AppShell({
                   );
                 })}
               </nav>
-
-              <div className="px-3 pb-2 lg:hidden">
-                <div className="border-border/70 bg-card/60 mt-1 flex items-center justify-between gap-3 rounded-xl border px-3 py-2">
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-medium">{user.displayName}</p>
-                    <p className="text-muted-foreground truncate text-[11px]">{user.email}</p>
-                    <p className="text-muted-foreground mt-0.5 text-[10px] uppercase tracking-wide">
-                      {label(user.role)}
-                    </p>
-                  </div>
-                  <SignOutButton />
-                </div>
-              </div>
             </header>
 
             <main className="flex-1 overflow-y-auto px-4 py-6 sm:px-6">{children}</main>

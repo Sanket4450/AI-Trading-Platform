@@ -39,16 +39,6 @@ export function isTerminalBacktestWindowStatus(status: BacktestWindowStatus): bo
   return (TERMINAL_BACKTEST_WINDOW_STATUSES as readonly string[]).includes(status);
 }
 
-/** Deterministic server-side name for a run created without one. */
-export function deriveBacktestRunName(input: {
-  strategyCode: string;
-  mode: BacktestRunMode;
-  fromDate: string;
-  toDate: string;
-}): string {
-  return `${input.strategyCode} ${input.mode} · ${input.fromDate} → ${input.toDate}`;
-}
-
 /** Operator label for a stored metric key, falling back to the raw key. */
 export function backtestMetricLabel(key: string): string {
   return BACKTEST_METRIC_DEFINITIONS.find((definition) => definition.key === key)?.label ?? key;

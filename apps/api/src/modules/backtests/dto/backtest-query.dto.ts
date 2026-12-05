@@ -4,7 +4,6 @@ import { OffsetQueryDto } from '../../../common/pagination/pagination.dto.js';
 import {
   BACKTEST_ORDER_INTENT_STATUSES,
   BACKTEST_ORDER_INTENT_TYPES,
-  BACKTEST_RUN_MODES,
   BACKTEST_RUN_STATUSES,
 } from '@ai-trading/contracts/backtesting';
 
@@ -13,11 +12,6 @@ export class BacktestRunQueryDto extends OffsetQueryDto {
   @IsOptional()
   @IsIn(BACKTEST_RUN_STATUSES)
   status?: string;
-
-  @ApiPropertyOptional({ enum: [...BACKTEST_RUN_MODES] })
-  @IsOptional()
-  @IsIn(BACKTEST_RUN_MODES)
-  mode?: string;
 
   @ApiPropertyOptional({
     format: 'uuid',

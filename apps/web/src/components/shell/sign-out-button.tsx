@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { Loader2, LogOut } from 'lucide-react';
@@ -16,7 +16,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 
-export function SignOutButton() {
+export function SignOutButton({ trigger }: { trigger?: ReactNode }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -44,9 +44,11 @@ export function SignOutButton() {
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
-        <Button variant="ghost" size="icon-sm" aria-label="Sign out" title="Sign out">
-          <LogOut className="size-4" />
-        </Button>
+        {trigger ?? (
+          <Button variant="ghost" size="icon-sm" aria-label="Sign out" title="Sign out">
+            <LogOut className="size-4" />
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent showCloseButton={!signingOut}>
         <DialogHeader>

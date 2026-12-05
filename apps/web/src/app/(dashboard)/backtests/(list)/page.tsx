@@ -5,7 +5,7 @@ import type {
   Strategy,
   StrategyDetail,
 } from '@ai-trading/contracts';
-import { formatDateTime, formatNumber, label, readLimit, readOffset } from '@ai-trading/contracts';
+import { formatDateTime, formatMoney, formatNumber, label, readLimit, readOffset } from '@ai-trading/contracts';
 import { detailHref, originHref } from '@ai-trading/contracts';
 import type { BacktestRun, BacktestRunSummary } from '@ai-trading/contracts/backtesting';
 import { TableCard } from '@/components/dashboard/table-card';
@@ -44,7 +44,6 @@ export default async function BacktestsPage({
 }: {
   searchParams: Promise<{
     status?: string;
-    mode?: string;
     strategyVersionId?: string;
     from?: string;
     to?: string;
@@ -58,7 +57,6 @@ export default async function BacktestsPage({
   const offset = readOffset(params.offset);
   const query = new URLSearchParams({ limit: String(limit), offset: String(offset) });
   if (params.status) query.set('status', params.status);
-  if (params.mode) query.set('mode', params.mode);
   if (params.strategyVersionId) query.set('strategyVersionId', params.strategyVersionId);
   if (params.from) query.set('from', params.from);
   if (params.to) query.set('to', params.to);
@@ -107,7 +105,7 @@ export default async function BacktestsPage({
   const from = originHref('/backtests', params);
   const isAdmin = session.user.role === 'admin';
   const hasFilters = Boolean(
-    params.status || params.mode || params.strategyVersionId || params.from || params.to,
+    params.status || params.strategyVersionId || params.from || params.to,
   );
 
   return (
@@ -119,22 +117,27 @@ export default async function BacktestsPage({
           <TableSummary
             className="flex-nowrap"
             items={[
-              { label: 'Total runs', value: formatNumber(summary.total), hint: 'Filtered' },
               {
                 label: 'Running',
                 value: formatNumber(summary.running),
-                hint: 'Active',
+                hint: 'In flight right now',
                 tone: 'info',
               },
               {
-                label: 'Failed',
-                value: formatNumber(summary.failed),
-                hint: 'Terminal errors',
+                label: 'Failed 24H',
+                value: formatNumber(summary.failed24h),
+                hint: 'Terminal failures',
                 tone: 'danger',
               },
               {
-                label: 'Cancelled',
-                value: formatNumber(summary.cancelled),
+                label: 'Completed 24H',
+                value: formatNumber(summary.completed24h),
+                hint: 'Completed normally',
+                tone: 'success',
+              },
+              {
+                label: 'Cancelled 24H',
+                value: formatNumber(summary.cancelled24h),
                 hint: 'Stopped early',
                 tone: 'warning',
               },
@@ -154,16 +157,6 @@ export default async function BacktestsPage({
                 { value: 'completed', label: 'Completed' },
                 { value: 'failed', label: 'Failed' },
                 { value: 'cancelled', label: 'Cancelled' },
-              ]}
-            />
-            <FilterSelect
-              id="mode"
-              name="mode"
-              defaultValue={params.mode ?? ''}
-              options={[
-                { value: '', label: 'Any mode' },
-                { value: 'suite', label: 'Suite' },
-                { value: 'single', label: 'Single' },
               ]}
             />
             <FilterSelect
@@ -223,12 +216,12 @@ export default async function BacktestsPage({
           <Table containerClassName="h-full overflow-auto">
             <TableHeader className="bg-card sticky top-0 z-10">
               <TableRow>
-                <TableHead>Name</TableHead>
                 <TableHead>Strategy / version</TableHead>
-                <TableHead>Mode</TableHead>
-                <TableHead>Dataset</TableHead>
                 <TableHead>Status</TableHead>
+                <TableHead>Mode</TableHead>
                 <TableHead>Windows</TableHead>
+                <TableHead>Dataset</TableHead>
+                <TableHead>Initial capital</TableHead>
                 <TableHead>Created</TableHead>
                 <TableHead />
               </TableRow>
@@ -236,12 +229,6 @@ export default async function BacktestsPage({
             <TableBody>
               {runs.items.map((run) => (
                 <TableRow key={run.id}>
-                  <TableCell>
-                    <p className="font-medium">{run.name}</p>
-                    <p className="text-muted-foreground font-mono text-[11px]">
-                      {run.suiteVersion ?? 'custom'}
-                    </p>
-                  </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">
                       <Badge variant="outline">v{run.version}</Badge>
@@ -251,17 +238,23 @@ export default async function BacktestsPage({
                     </div>
                   </TableCell>
                   <TableCell>
+                    <StatusBadge status={run.status} />
+                  </TableCell>
+                  <TableCell>
                     <Badge variant="outline">{run.mode === 'suite' ? 'Suite' : 'Single'}</Badge>
+                    <p className="text-muted-foreground font-mono text-[11px]">
+                      {run.suiteVersion ?? 'custom'}
+                    </p>
+                  </TableCell>
+                  <TableCell>
+                    {formatNumber(run.windowsCompleted ?? 0)} /{' '}
+                    {formatNumber(run.windowsTotal ?? 0)}
                   </TableCell>
                   <TableCell className="text-xs">
                     {run.datasetFrom} → {run.datasetTo}
                   </TableCell>
                   <TableCell>
-                    <StatusBadge status={run.status} />
-                  </TableCell>
-                  <TableCell>
-                    {formatNumber(run.windowsCompleted ?? 0)} /{' '}
-                    {formatNumber(run.windowsTotal ?? 0)}
+                    <p className="font-medium">{formatMoney(run.initialCapital)}</p>
                   </TableCell>
                   <TableCell className="text-muted-foreground text-xs">
                     {formatDateTime(run.createdAt)}

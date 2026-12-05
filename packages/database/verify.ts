@@ -225,6 +225,7 @@ try {
       trade_exit_not_null: boolean;
       trade_unique_index: number;
       window_columns: number;
+      run_name_column: number;
       run_columns: number;
       run_active_index: number;
       metric_indexes: number;
@@ -260,6 +261,9 @@ try {
       (SELECT count(*)::int FROM information_schema.columns
         WHERE table_schema = 'public' AND table_name = 'backtest_windows'
           AND column_name IN ('started_at', 'finished_at', 'error', 'summary')) AS window_columns,
+      (SELECT count(*)::int FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'backtest_runs'
+          AND column_name = 'name') AS run_name_column,
       (SELECT count(*)::int FROM information_schema.columns
         WHERE table_schema = 'public' AND table_name = 'backtest_runs'
           AND column_name IN ('risk_configuration_version_id',
@@ -469,6 +473,7 @@ try {
         r4Schema.trade_exit_not_null &&
         r4Schema.trade_unique_index === 1 &&
         r4Schema.window_columns === 4 &&
+        r4Schema.run_name_column === 0 &&
         r4Schema.run_columns === 8 &&
         r4Schema.run_active_index === 1 &&
         r4Schema.metric_indexes === 3 &&

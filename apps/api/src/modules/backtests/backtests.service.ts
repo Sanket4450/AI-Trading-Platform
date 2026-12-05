@@ -17,7 +17,6 @@ import {
   COST_MODEL_SCOPE_KEY,
   PROMOTION_REVIEW_TYPES,
   SLIPPAGE_MODEL_SCOPE_KEY,
-  deriveBacktestRunName,
   planSuiteWindows,
   toBacktestMetricValues,
   validateSingleWindow,
@@ -167,7 +166,6 @@ export class BacktestsService {
     const offset = query.offset ?? 0;
     const result = await listBacktestRuns({
       statuses: query.status ? [query.status] : undefined,
-      modes: query.mode ? [query.mode] : undefined,
       strategyVersionId: query.strategyVersionId,
       fromDate: query.from,
       toDate: query.to,
@@ -188,7 +186,6 @@ export class BacktestsService {
         slippageModelConfigurationVersionId:
           run.slippageModelConfigurationVersionId,
         accountId: run.accountId,
-        name: run.name,
         datasetFrom: run.datasetFrom,
         datasetTo: run.datasetTo,
         initialCapital: run.initialCapital,
@@ -217,7 +214,6 @@ export class BacktestsService {
   summary(query: BacktestRunQueryDto) {
     return getBacktestRunSummary({
       statuses: query.status ? [query.status] : undefined,
-      modes: query.mode ? [query.mode] : undefined,
       strategyVersionId: query.strategyVersionId,
       fromDate: query.from,
       toDate: query.to,
@@ -322,7 +318,6 @@ export class BacktestsService {
       slippageModelConfigurationVersionId:
         run.slippageModelConfigurationVersionId,
       accountId: run.accountId,
-      name: run.name,
       datasetFrom: run.datasetFrom,
       datasetTo: run.datasetTo,
       initialCapital: run.initialCapital,
@@ -608,14 +603,6 @@ export class BacktestsService {
 
     const costModelVersion = `${cost.scopeKey}@${cost.version}`;
     const slippageModelVersion = `${slippage.scopeKey}@${slippage.version}`;
-    const name =
-      body.name?.trim() ||
-      deriveBacktestRunName({
-        strategyCode: strategy.code,
-        mode: body.mode,
-        fromDate: datasetFrom,
-        toDate: datasetTo,
-      });
 
     let created: Awaited<ReturnType<typeof createBacktestRunWithJob>>;
     try {
@@ -626,7 +613,6 @@ export class BacktestsService {
         costModelConfigurationVersionId: cost.configurationVersionId,
         slippageModelConfigurationVersionId: slippage.configurationVersionId,
         accountId: accounts[0]!.id,
-        name: name.slice(0, 160),
         datasetFrom,
         datasetTo,
         initialCapital: body.initialCapital.toFixed(2),

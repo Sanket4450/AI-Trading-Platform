@@ -85,7 +85,6 @@ const detailRow = {
   costModelConfigurationVersionId: costId,
   slippageModelConfigurationVersionId: slippageId,
   accountId,
-  name: `${ORB_STRATEGY_CODE} suite · 2022-01-01 → 2026-09-30`,
   datasetFrom: '2022-01-01',
   datasetTo: '2026-09-30',
   initialCapital: '1000000.00',
@@ -292,6 +291,9 @@ beforeEach(() => {
     completed: 0,
     failed: 0,
     cancelled: 0,
+    completed24h: 0,
+    failed24h: 0,
+    cancelled24h: 0,
     single: 0,
     suite: 1,
   });
@@ -304,7 +306,7 @@ beforeEach(() => {
 });
 
 describe('createBacktest', () => {
-  it('pins the suite preset, derives a name, enqueues the run and audits it', async () => {
+  it('pins the suite preset, enqueues the run and audits it', async () => {
     const { service, queue } = harness();
 
     await service.create(suiteBody, 'actor', meta);
@@ -317,7 +319,6 @@ describe('createBacktest', () => {
         costModelConfigurationVersionId: costId,
         slippageModelConfigurationVersionId: slippageId,
         accountId,
-        name: `${ORB_STRATEGY_CODE} suite · 2022-01-01 → 2026-09-30`,
         datasetFrom: '2022-01-01',
         datasetTo: '2026-09-30',
         initialCapital: '1000000.00',
@@ -548,7 +549,6 @@ describe('read endpoints', () => {
 
     const result = await service.list({
       status: 'completed',
-      mode: 'suite',
       strategyVersionId: versionId,
       from: '2022-01-01',
       to: '2026-09-30',
@@ -558,7 +558,6 @@ describe('read endpoints', () => {
 
     expect(db.listBacktestRuns).toHaveBeenCalledWith({
       statuses: ['completed'],
-      modes: ['suite'],
       strategyVersionId: versionId,
       fromDate: '2022-01-01',
       toDate: '2026-09-30',
@@ -573,7 +572,6 @@ describe('read endpoints', () => {
 
     await service.summary({
       status: 'failed',
-      mode: 'single',
       strategyVersionId: versionId,
       from: '2022-01-01',
       to: '2026-09-30',
@@ -581,7 +579,6 @@ describe('read endpoints', () => {
 
     expect(db.getBacktestRunSummary).toHaveBeenCalledWith({
       statuses: ['failed'],
-      modes: ['single'],
       strategyVersionId: versionId,
       fromDate: '2022-01-01',
       toDate: '2026-09-30',

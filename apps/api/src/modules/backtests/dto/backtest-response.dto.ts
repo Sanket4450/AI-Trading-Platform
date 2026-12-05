@@ -87,9 +87,6 @@ export class BacktestRunDto {
   @ApiProperty({ type: String, format: 'uuid', nullable: true })
   accountId!: string | null;
 
-  @ApiProperty()
-  name!: string;
-
   @ApiProperty({ type: String, format: 'date' })
   datasetFrom!: string;
 
@@ -482,6 +479,15 @@ export class BacktestSummaryDto {
 
   @ApiProperty()
   cancelled!: number;
+
+  @ApiProperty()
+  completed24h!: number;
+
+  @ApiProperty()
+  failed24h!: number;
+
+  @ApiProperty()
+  cancelled24h!: number;
 
   @ApiProperty()
   single!: number;

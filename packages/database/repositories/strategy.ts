@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, ilike, inArray, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, ilike, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { db } from '../client.js';
 import {
@@ -425,7 +425,7 @@ export async function resolveEffectiveConfiguration(
         lte(configurationVersions.effectiveFrom, at),
         or(
           isNull(configurationVersions.effectiveTo),
-          sql`${configurationVersions.effectiveTo} > ${at}`,
+          gt(configurationVersions.effectiveTo, at),
         ),
       ),
     )

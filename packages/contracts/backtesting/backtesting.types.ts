@@ -172,6 +172,10 @@ export interface BacktestRunSummary {
   readonly completed: number;
   readonly failed: number;
   readonly cancelled: number;
+  /** Runs created in the last 24 hours that reached a terminal status. */
+  readonly completed24h: number;
+  readonly failed24h: number;
+  readonly cancelled24h: number;
   readonly single: number;
   readonly suite: number;
 }
@@ -188,7 +192,6 @@ export interface BacktestRun {
   readonly costModelConfigurationVersionId: string | null;
   readonly slippageModelConfigurationVersionId: string | null;
   readonly accountId: string | null;
-  readonly name: string;
   readonly datasetFrom: string;
   readonly datasetTo: string;
   readonly initialCapital: string;
@@ -291,7 +294,6 @@ export interface BacktestCreateInput {
   readonly fromDate?: string;
   readonly toDate?: string;
   readonly windowType?: BacktestSingleWindowType;
-  readonly name?: string;
   readonly note?: string;
   readonly stressSlippageMultiplier?: number;
 }

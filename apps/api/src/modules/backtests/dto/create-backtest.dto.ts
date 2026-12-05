@@ -7,10 +7,8 @@ import {
   IsIn,
   IsNumber,
   IsOptional,
-  IsString,
   IsUUID,
   Max,
-  MaxLength,
   Min,
 } from 'class-validator';
 import {
@@ -120,15 +118,6 @@ export class CreateBacktestDto {
   @IsOptional()
   @IsIn(BACKTEST_SINGLE_WINDOW_TYPES)
   windowType?: 'development' | 'validation' | 'holdout' | 'custom';
-
-  @ApiPropertyOptional({
-    maxLength: 160,
-    description: 'Optional run name; the server derives one when absent.',
-  })
-  @IsOptional()
-  @IsString()
-  @MaxLength(160)
-  name?: string;
 
   @ApiPropertyOptional({
     minimum: 1,

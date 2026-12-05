@@ -34,7 +34,6 @@ export const backtestRuns = pgTable(
     costModelConfigurationVersionId: uuid('cost_model_configuration_version_id'),
     slippageModelConfigurationVersionId: uuid('slippage_model_configuration_version_id'),
     accountId: uuid('account_id'),
-    name: varchar('name', { length: 160 }).notNull(),
     datasetFrom: date('dataset_from').notNull(),
     datasetTo: date('dataset_to').notNull(),
     initialCapital: numeric('initial_capital', { precision: 20, scale: 2 }).notNull(),

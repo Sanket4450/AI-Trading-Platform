@@ -2,23 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   backtestMetricLabel,
   backtestMetricUnit,
-  deriveBacktestRunName,
   formatBacktestMetricValue,
   isTerminalBacktestRunStatus,
 } from './backtesting.utils.js';
-
-describe('deriveBacktestRunName', () => {
-  it('names a run from the code, mode and dataset', () => {
-    expect(
-      deriveBacktestRunName({
-        strategyCode: 'orb-15m',
-        mode: 'suite',
-        fromDate: '2022-01-01',
-        toDate: '2026-09-30',
-      }),
-    ).toBe('orb-15m suite · 2022-01-01 → 2026-09-30');
-  });
-});
 
 describe('backtest metric formatting', () => {
   it('uses the catalog label and unit', () => {

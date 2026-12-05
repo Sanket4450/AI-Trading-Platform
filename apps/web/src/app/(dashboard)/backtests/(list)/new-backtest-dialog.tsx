@@ -116,7 +116,6 @@ export function NewBacktestDialog({
   const action = useFormMutation<BacktestRunDetail>((formData) => {
     const versionId = formString(formData, 'strategyVersionId');
     const capital = formString(formData, 'initialCapital');
-    const name = formString(formData, 'name');
     const stressMultiplier = formString(formData, 'stressSlippageMultiplier');
     const configurationVersionId = formString(formData, 'configurationVersionId');
     const riskConfigurationVersionId = formString(formData, 'riskConfigurationVersionId');
@@ -157,7 +156,6 @@ export function NewBacktestDialog({
             mode,
             strategyVersionId: versionId,
             initialCapital,
-            ...(name ? { name } : {}),
             ...(instrumentIds.length > 0 ? { instrumentIds } : {}),
             ...(configurationVersionId ? { configurationVersionId } : {}),
             ...(riskConfigurationVersionId ? { riskConfigurationVersionId } : {}),
@@ -376,10 +374,6 @@ export function NewBacktestDialog({
           />
         </FormField>
       </div>
-
-      <FormField label="Name" htmlFor="name" hint="Optional; the server derives one when empty.">
-        <Input id="name" name="name" maxLength={160} placeholder="e.g. R4 suite baseline" />
-      </FormField>
 
       <p className="text-muted-foreground text-xs">
         Configurations are resolved now and pinned on the run. Every window starts from the same

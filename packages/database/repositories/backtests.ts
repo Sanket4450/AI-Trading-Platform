@@ -36,7 +36,6 @@ export interface CreateBacktestRunInput {
   costModelConfigurationVersionId: string | null;
   slippageModelConfigurationVersionId: string | null;
   accountId: string | null;
-  name: string;
   datasetFrom: string;
   datasetTo: string;
   initialCapital: string;
@@ -142,7 +141,6 @@ export async function createBacktestRunWithJob(input: CreateBacktestRunInput) {
         costModelConfigurationVersionId: input.costModelConfigurationVersionId,
         slippageModelConfigurationVersionId: input.slippageModelConfigurationVersionId,
         accountId: input.accountId,
-        name: input.name,
         datasetFrom: input.datasetFrom,
         datasetTo: input.datasetTo,
         initialCapital: input.initialCapital,
@@ -199,7 +197,6 @@ export async function getBacktestRun(id: string) {
       costModelConfigurationVersionId: backtestRuns.costModelConfigurationVersionId,
       slippageModelConfigurationVersionId: backtestRuns.slippageModelConfigurationVersionId,
       accountId: backtestRuns.accountId,
-      name: backtestRuns.name,
       datasetFrom: backtestRuns.datasetFrom,
       datasetTo: backtestRuns.datasetTo,
       initialCapital: backtestRuns.initialCapital,
@@ -551,7 +548,6 @@ export async function cancelBacktestRunByJobRunId(jobRunId: string) {
 
 export interface BacktestRunFilters {
   statuses?: readonly string[];
-  modes?: readonly string[];
   strategyVersionId?: string;
   fromDate?: string;
   toDate?: string;
@@ -561,9 +557,6 @@ function backtestRunConditions(filters: BacktestRunFilters) {
   const conditions = [];
   if (filters.statuses && filters.statuses.length > 0) {
     conditions.push(inArray(backtestRuns.status, [...filters.statuses]));
-  }
-  if (filters.modes && filters.modes.length > 0) {
-    conditions.push(inArray(backtestRuns.mode, [...filters.modes]));
   }
   if (filters.strategyVersionId) {
     conditions.push(eq(backtestRuns.strategyVersionId, filters.strategyVersionId));
@@ -636,7 +629,6 @@ export async function listBacktestRuns(
         costModelConfigurationVersionId: backtestRuns.costModelConfigurationVersionId,
         slippageModelConfigurationVersionId: backtestRuns.slippageModelConfigurationVersionId,
         accountId: backtestRuns.accountId,
-        name: backtestRuns.name,
         datasetFrom: backtestRuns.datasetFrom,
         datasetTo: backtestRuns.datasetTo,
         initialCapital: backtestRuns.initialCapital,
@@ -684,6 +676,9 @@ export async function getBacktestRunSummary(filters: BacktestRunFilters = {}) {
       completed: sql<number>`count(*) filter (where ${backtestRuns.status} = 'completed')::int`,
       failed: sql<number>`count(*) filter (where ${backtestRuns.status} = 'failed')::int`,
       cancelled: sql<number>`count(*) filter (where ${backtestRuns.status} = 'cancelled')::int`,
+      completed24h: sql<number>`count(*) filter (where ${backtestRuns.status} = 'completed' and ${backtestRuns.createdAt} >= now() - interval '24 hours')::int`,
+      failed24h: sql<number>`count(*) filter (where ${backtestRuns.status} = 'failed' and ${backtestRuns.createdAt} >= now() - interval '24 hours')::int`,
+      cancelled24h: sql<number>`count(*) filter (where ${backtestRuns.status} = 'cancelled' and ${backtestRuns.createdAt} >= now() - interval '24 hours')::int`,
       single: sql<number>`count(*) filter (where ${backtestRuns.mode} = 'single')::int`,
       suite: sql<number>`count(*) filter (where ${backtestRuns.mode} = 'suite')::int`,
     })
@@ -700,6 +695,9 @@ export async function getBacktestRunSummary(filters: BacktestRunFilters = {}) {
       completed: 0,
       failed: 0,
       cancelled: 0,
+      completed24h: 0,
+      failed24h: 0,
+      cancelled24h: 0,
       single: 0,
       suite: 0,
     }

@@ -239,7 +239,7 @@ export default async function BacktestDetailPage({
       </div>
 
       <SectionCard
-        title={run.name}
+        title={`${run.strategyCode} ${run.mode} · ${run.datasetFrom} → ${run.datasetTo}`}
         description={
           <span className="flex flex-wrap items-center gap-2">
             <span>
