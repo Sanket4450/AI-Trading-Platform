@@ -1,5 +1,9 @@
 import { InjectQueue } from '@nestjs/bullmq';
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Queue } from 'bullmq';
 import {
@@ -10,6 +14,7 @@ import {
   stagesForJob,
 } from '@ai-trading/domain';
 import {
+  cancelBacktestRunByJobRunId,
   cancelEvaluationRunByJobRunId,
   getAllJobRunEvents,
   getInstrument,
@@ -60,7 +65,10 @@ function iso(value: Date | null | undefined): string | null {
   return value ? value.toISOString() : null;
 }
 
-function durationOf(startedAt: Date | null, finishedAt: Date | null): number | null {
+function durationOf(
+  startedAt: Date | null,
+  finishedAt: Date | null,
+): number | null {
   if (!startedAt || !finishedAt) return null;
   return Math.max(0, finishedAt.getTime() - startedAt.getTime());
 }
@@ -94,10 +102,7 @@ function progressOf(jobName: string, latest: EventRow | null) {
   };
 }
 
-function mapRun(
-  row: RunRow,
-  latest: EventRow | null,
-) {
+function mapRun(row: RunRow, latest: EventRow | null) {
   return {
     id: row.id,
     jobName: row.jobName,
@@ -176,15 +181,22 @@ function deriveStages(run: RunRow, events: EventRow[]) {
 
   return stagesForJob(run.jobName).map((key) => {
     const stageEvents = events.filter((event) => event.stage === key);
-    const entered = stageEvents.find((event) => event.type === 'entered') ?? null;
-    const closed = [...stageEvents].reverse().find((event) => CLOSED_JOB_EVENT_TYPES.has(event.type)) ?? null;
-    const progress = [...stageEvents].reverse().find((event) => event.type === 'progress') ?? null;
+    const entered =
+      stageEvents.find((event) => event.type === 'entered') ?? null;
+    const closed =
+      [...stageEvents]
+        .reverse()
+        .find((event) => CLOSED_JOB_EVENT_TYPES.has(event.type)) ?? null;
+    const progress =
+      [...stageEvents].reverse().find((event) => event.type === 'progress') ??
+      null;
 
     let status = 'pending';
     if (closed) {
       status = closed.type === 'completed' ? 'succeeded' : closed.type;
     } else if (entered) {
-      status = run.status === 'failed' ? 'failed' : terminal ? 'skipped' : 'running';
+      status =
+        run.status === 'failed' ? 'failed' : terminal ? 'skipped' : 'running';
     }
 
     const data = recordOf(closed?.data);
@@ -196,7 +208,8 @@ function deriveStages(run: RunRow, events: EventRow[]) {
       quantified: isQuantifiedStage(run.jobName, key),
       completed:
         progressData.index === undefined ? null : Number(progressData.index),
-      total: progressData.total === undefined ? null : Number(progressData.total),
+      total:
+        progressData.total === undefined ? null : Number(progressData.total),
       enteredAt: iso(entered?.occurredAt),
       completedAt: iso(closed?.occurredAt),
       durationMs: typeof data.durationMs === 'number' ? data.durationMs : null,
@@ -211,7 +224,10 @@ export class JobsService {
   constructor(
     @InjectQueue(QUEUES.historicalData) private readonly historicalQueue: Queue,
     @InjectQueue(QUEUES.maintenance) private readonly maintenanceQueue: Queue,
-    @InjectQueue(QUEUES.strategyEvaluation) private readonly strategyQueue: Queue,
+    @InjectQueue(QUEUES.strategyEvaluation)
+    private readonly strategyQueue: Queue,
+    @InjectQueue(QUEUES.backtestExecution)
+    private readonly backtestQueue: Queue,
     private readonly events: JobEventsPublisher,
     config: ConfigService,
   ) {
@@ -273,11 +289,16 @@ export class JobsService {
     const run = await getJobRun(id);
     if (!run) throw new NotFoundException('Job not found');
 
-    const fingerprint = filterFingerprint({ scope: 'job-events', jobRunId: id });
+    const fingerprint = filterFingerprint({
+      scope: 'job-events',
+      jobRunId: id,
+    });
     const cursor = readCursor(query.after, fingerprint);
     const afterId = cursor ? Number(cursor.key) : undefined;
     if (afterId !== undefined && !Number.isInteger(afterId)) {
-      throw new BadRequestException('Pagination cursor has an invalid event id');
+      throw new BadRequestException(
+        'Pagination cursor has an invalid event id',
+      );
     }
     const limit = query.limit ?? PAGINATION_DEFAULT_LIMIT;
 
@@ -368,12 +389,17 @@ export class JobsService {
   async detail(id: string) {
     const run = await getJobRun(id);
     if (!run) throw new NotFoundException('Job not found');
-    const fingerprint = filterFingerprint({ scope: 'job-events', jobRunId: id });
+    const fingerprint = filterFingerprint({
+      scope: 'job-events',
+      jobRunId: id,
+    });
     const [allEvents, latest, eventPage, instrument] = await Promise.all([
       getAllJobRunEvents(id),
       getLatestJobRunEvent(id),
       getJobRunEventsPage(id, { limit: PAGINATION_DEFAULT_LIMIT }),
-      run.instrumentId ? getInstrument(run.instrumentId) : Promise.resolve(null),
+      run.instrumentId
+        ? getInstrument(run.instrumentId)
+        : Promise.resolve(null),
     ]);
     const events = eventPage.items.map(mapEvent);
 
@@ -408,6 +434,7 @@ export class JobsService {
       finishedAt: new Date(),
     });
     await cancelEvaluationRunByJobRunId(id);
+    await cancelBacktestRunByJobRunId(id);
     if (updated) {
       this.events.publish({ type: 'run', run: broadcastOf(updated) });
     }
@@ -418,7 +445,9 @@ export class JobsService {
         ? this.maintenanceQueue
         : queueName === QUEUES.strategyEvaluation
           ? this.strategyQueue
-          : this.historicalQueue;
+          : queueName === QUEUES.backtestExecution
+            ? this.backtestQueue
+            : this.historicalQueue;
     await queue.remove(id).catch(() => undefined);
 
     await recordAudit({

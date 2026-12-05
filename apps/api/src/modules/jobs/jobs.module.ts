@@ -14,6 +14,7 @@ import { JobsService } from './jobs.service.js';
       { name: QUEUES.historicalData },
       { name: QUEUES.maintenance },
       { name: QUEUES.strategyEvaluation },
+      { name: QUEUES.backtestExecution },
     ),
   ],
   controllers: [JobsController],

@@ -8,8 +8,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import type { Queue } from 'bullmq';
-import { PAGINATION_DEFAULT_LIMIT, QUEUES, assessCoverageReadiness } from '@ai-trading/domain';
-import type { InstrumentCoverageReadiness } from '@ai-trading/domain';
+import { PAGINATION_DEFAULT_LIMIT, QUEUES } from '@ai-trading/domain';
 import {
   cancelEvaluationRun,
   createEvaluationRunWithJob,
@@ -17,12 +16,10 @@ import {
   deleteEvaluationRunAndJob,
   findActiveEvaluationRun,
   getConfigurationVersion,
-  getCoverageInRange,
   getEvaluationRun,
   getEvaluationRunRiskConfiguration,
   getEvaluationRunSummary,
   getNifty50IndexInstruments,
-  getProviderOmissionsInRange,
   getSignalForStrategy,
   getStrategy,
   getStrategySummary,
@@ -45,7 +42,14 @@ import {
   validateJsonSchema,
 } from '@ai-trading/configuration';
 import { istClock } from '@ai-trading/trading-engine';
-import { resolveStrategyRuntime, validateStrategyParameters } from '@ai-trading/strategies';
+import {
+  resolveStrategyRuntime,
+  validateStrategyParameters,
+} from '@ai-trading/strategies';
+import {
+  researchCoverageReadiness,
+  resolveResearchUniverse,
+} from '../../common/research/research-universe.js';
 import { offsetPage } from '../../common/pagination/page.js';
 import type { SearchOffsetQueryDto } from '../../common/pagination/search-offset-query.dto.js';
 import {
@@ -63,7 +67,8 @@ import type {
   EvaluationRunQueryDto,
   RunSignalQueryDto,
   SignalQueryDto,
-} from './dto/evaluation-query.dto.js';import type { StrategyRuntimeDto } from './dto/strategy-response.dto.js';
+} from './dto/evaluation-query.dto.js';
+import type { StrategyRuntimeDto } from './dto/strategy-response.dto.js';
 
 function iso(value: Date | null | undefined): string | null {
   return value ? value.toISOString() : null;
@@ -75,7 +80,9 @@ function asJsonSchema(value: unknown): Record<string, unknown> {
     : {};
 }
 
-function toRuntimeDto(runtime: ReturnType<typeof resolveStrategyRuntime>): StrategyRuntimeDto {
+function toRuntimeDto(
+  runtime: ReturnType<typeof resolveStrategyRuntime>,
+): StrategyRuntimeDto {
   return {
     status: runtime.status,
     code: runtime.code,
@@ -104,14 +111,22 @@ export class StrategiesService {
   async list(query: SearchOffsetQueryDto) {
     const limit = query.limit ?? PAGINATION_DEFAULT_LIMIT;
     const offset = query.offset ?? 0;
-    const result = await listStrategies({ search: query.search, limit, offset });
+    const result = await listStrategies({
+      search: query.search,
+      limit,
+      offset,
+    });
     const items = result.items.map((item) => {
       const runtime = resolveStrategyRuntime({
         code: item.code,
         codeRef: item.latestCodeRef,
         parameterSchema: asJsonSchema(item.latestParameterSchema),
       });
-      const { latestCodeRef: _codeRef, latestParameterSchema: _schema, ...rest } = item;
+      const {
+        latestCodeRef: _codeRef,
+        latestParameterSchema: _schema,
+        ...rest
+      } = item;
       return { ...rest, runtimeStatus: runtime.status };
     });
     return offsetPage(items, result.total, limit, offset);
@@ -224,7 +239,9 @@ export class StrategiesService {
     meta: RequestMeta,
   ) {
     const strategy = await this.detail(strategyId);
-    const version = strategy.versions.find((item) => item.id === body.strategyVersionId);
+    const version = strategy.versions.find(
+      (item) => item.id === body.strategyVersionId,
+    );
     if (!version) throw new NotFoundException('Strategy version not found');
 
     const runtime = resolveStrategyRuntime({
@@ -233,12 +250,17 @@ export class StrategiesService {
       parameterSchema: asJsonSchema(version.parameterSchema),
     });
     if (runtime.status !== 'registered') {
-      throw new UnprocessableEntityException(runtime.error ?? 'Strategy version is not runnable');
+      throw new UnprocessableEntityException(
+        runtime.error ?? 'Strategy version is not runnable',
+      );
     }
 
     const now = new Date();
     const parameters = body.configurationVersionId
-      ? await this.explicitParameterConfig(body.configurationVersionId, strategy.code)
+      ? await this.explicitParameterConfig(
+          body.configurationVersionId,
+          strategy.code,
+        )
       : await resolveEffectiveConfiguration(version.id, 'parameters', now);
     if (!parameters) {
       throw new UnprocessableEntityException(
@@ -263,7 +285,10 @@ export class StrategiesService {
         'No risk configuration is effective for this strategy version',
       );
     }
-    const riskErrors = validateJsonSchema(riskConfigurationSchema, risk.payload);
+    const riskErrors = validateJsonSchema(
+      riskConfigurationSchema,
+      risk.payload,
+    );
     if (riskErrors.length > 0) {
       throw new UnprocessableEntityException({
         statusCode: 422,
@@ -281,7 +306,7 @@ export class StrategiesService {
 
     const days = await this.validateRunDates(body.fromDate, body.toDate);
 
-    const universe = await this.resolveUniverse(
+    const universe = await resolveResearchUniverse(
       body.instrumentIds,
       body.fromDate,
       body.toDate,
@@ -331,7 +356,9 @@ export class StrategiesService {
       );
     } catch {
       await deleteEvaluationRunAndJob(created.run.id, created.jobRun.id);
-      throw new ServiceUnavailableException('The background queue is unavailable');
+      throw new ServiceUnavailableException(
+        'The background queue is unavailable',
+      );
     }
 
     await recordAudit({
@@ -379,142 +406,10 @@ export class StrategiesService {
     };
   }
 
-  private async resolveUniverse(
-    instrumentIds: string[] | undefined,
-    fromDate: string,
-    toDate: string,
-    tradingDays: string[],
+  async evaluationInstruments(
+    strategyId: string,
+    query: EvaluationInstrumentQueryDto,
   ) {
-    const equities = await getSyncTargetEquities();
-    const byId = new Map(equities.map((equity) => [equity.id, equity]));
-    const requestedInput = [...new Set(instrumentIds ?? [])];
-
-    const unknown = requestedInput.filter((id) => !byId.has(id));
-    if (unknown.length > 0) {
-      throw new UnprocessableEntityException({
-        statusCode: 422,
-        message: 'Every requested instrument must be an active sync-target equity',
-        instrumentIds: unknown,
-      });
-    }
-
-    const { readinessById } = await this.coverageReadiness(
-      equities.map((equity) => equity.id),
-      fromDate,
-      toDate,
-      tradingDays,
-    );
-    const isSelectable = (id: string) => {
-      const status = readinessById.get(id)?.status;
-      return status === 'eligible' || status === 'eligible_with_provider_gaps';
-    };
-
-    const eligible = equities.filter((equity) => isSelectable(equity.id));
-    if (eligible.length === 0) {
-      throw new UnprocessableEntityException(
-        'No fully covered sync-target equity is available for this date range',
-      );
-    }
-
-    const requested =
-      requestedInput.length > 0 ? requestedInput : eligible.map((equity) => equity.id);
-
-    const ineligible = requested.filter((id) => !isSelectable(id));
-    if (ineligible.length > 0) {
-      throw new UnprocessableEntityException({
-        statusCode: 422,
-        message:
-          'Every requested instrument must be fully covered for the range; classified provider omissions are exempt',
-        instruments: ineligible.map((id) => {
-          const equity = byId.get(id);
-          const readiness = readinessById.get(id);
-          return {
-            id,
-            symbol: equity?.symbol ?? null,
-            status: readiness?.status ?? 'no_data',
-            unresolvedDays: readiness?.unresolvedDays ?? 0,
-            firstUnresolvedDate: readiness?.firstUnresolvedDate ?? null,
-            lastUnresolvedDate: readiness?.lastUnresolvedDate ?? null,
-          };
-        }),
-      });
-    }
-
-    const resolved = requested
-      .map((id) => byId.get(id)!)
-      .sort((a, b) => a.symbol.localeCompare(b.symbol))
-      .map((equity) => ({ id: equity.id, symbol: equity.symbol }));
-
-    const indexInstruments = await getNifty50IndexInstruments();
-    if (indexInstruments.length !== 1) {
-      throw new UnprocessableEntityException(
-        'Exactly one NIFTY 50 index instrument is required for market confirmation',
-      );
-    }
-    const index = indexInstruments[0]!;
-
-    const excluded =
-      requestedInput.length > 0
-        ? []
-        : equities
-            .filter((equity) => !isSelectable(equity.id))
-            .map((equity) => ({
-              id: equity.id,
-              symbol: equity.symbol,
-              reason:
-                readinessById.get(equity.id)?.status === 'no_data'
-                  ? 'no_coverage'
-                  : 'incomplete_coverage',
-            }));
-
-    return {
-      market: { id: index.id, symbol: index.symbol, exchange: index.exchange },
-      requestedIds: requested,
-      resolved,
-      excluded,
-    };
-  }
-
-  /** Range coverage split into strict complete days and classified provider omissions. */
-  private async coverageReadiness(
-    instrumentIds: string[],
-    fromDate: string,
-    toDate: string,
-    tradingDays: string[],
-  ) {
-    const [coverage, omissions] = await Promise.all([
-      getCoverageInRange(instrumentIds, fromDate, toDate),
-      getProviderOmissionsInRange(instrumentIds, fromDate, toDate),
-    ]);
-
-    const coverageById = new Map<string, { tradingDate: string; expectedBars: number | null; storedBars: number | null }[]>();
-    for (const row of coverage) {
-      const list = coverageById.get(row.instrumentId) ?? [];
-      list.push(row);
-      coverageById.set(row.instrumentId, list);
-    }
-    const omissionsById = new Map<string, string[]>();
-    for (const row of omissions) {
-      const list = omissionsById.get(row.instrumentId) ?? [];
-      list.push(row.tradingDate);
-      omissionsById.set(row.instrumentId, list);
-    }
-
-    const readinessById = new Map<string, InstrumentCoverageReadiness>();
-    for (const instrumentId of instrumentIds) {
-      readinessById.set(
-        instrumentId,
-        assessCoverageReadiness({
-          tradingDays,
-          coverage: coverageById.get(instrumentId) ?? [],
-          providerGapDates: omissionsById.get(instrumentId) ?? [],
-        }),
-      );
-    }
-    return { readinessById };
-  }
-
-  async evaluationInstruments(strategyId: string, query: EvaluationInstrumentQueryDto) {
     const strategy = await getStrategy(strategyId);
     if (!strategy) throw new NotFoundException('Strategy not found');
 
@@ -528,7 +423,7 @@ export class StrategiesService {
       ...equities.map((equity) => equity.id),
       ...(index ? [index.id] : []),
     ];
-    const { readinessById } = await this.coverageReadiness(
+    const { readinessById } = await researchCoverageReadiness(
       ids,
       query.fromDate,
       query.toDate,
@@ -573,7 +468,8 @@ export class StrategiesService {
       fromDate: query.fromDate,
       toDate: query.toDate,
       tradingDays: tradingDays.length,
-      eligibleCount: instruments.filter((instrument) => instrument.selectable).length,
+      eligibleCount: instruments.filter((instrument) => instrument.selectable)
+        .length,
       instruments,
       index: indexDto,
     };
@@ -619,19 +515,30 @@ export class StrategiesService {
       throw new BadRequestException('fromDate must be on or before toDate');
     }
     if (daysBetween(fromDate, toDate) > MAX_EVALUATION_DAYS) {
-      throw new BadRequestException(`The evaluation range is limited to ${MAX_EVALUATION_DAYS} days`);
+      throw new BadRequestException(
+        `The evaluation range is limited to ${MAX_EVALUATION_DAYS} days`,
+      );
     }
     const today = istClock(new Date()).date;
     if (toDate > today) {
       throw new BadRequestException('toDate cannot be in the future');
     }
     const bounds = await getTradingCalendarBounds();
-    if (!bounds.fromDate || !bounds.toDate || fromDate < bounds.fromDate || toDate > bounds.toDate) {
-      throw new BadRequestException('The date range is outside the loaded NSE calendar');
+    if (
+      !bounds.fromDate ||
+      !bounds.toDate ||
+      fromDate < bounds.fromDate ||
+      toDate > bounds.toDate
+    ) {
+      throw new BadRequestException(
+        'The date range is outside the loaded NSE calendar',
+      );
     }
     const days = await getTradingDaysInRange(fromDate, toDate);
     if (days.length === 0) {
-      throw new BadRequestException('The date range contains no NSE trading day');
+      throw new BadRequestException(
+        'The date range contains no NSE trading day',
+      );
     }
     return days;
   }
@@ -719,7 +626,11 @@ export class StrategiesService {
     );
   }
 
-  async listRunSignals(strategyId: string, runId: string, query: RunSignalQueryDto) {
+  async listRunSignals(
+    strategyId: string,
+    runId: string,
+    query: RunSignalQueryDto,
+  ) {
     await this.assertRunBelongsToStrategy(strategyId, runId);
     return this.listSignals({
       strategyId,
@@ -809,7 +720,10 @@ export class StrategiesService {
 
     const cancelled = await cancelEvaluationRun(runId);
     if (run.jobRunId) {
-      await updateJobRun(run.jobRunId, { status: 'cancelled', finishedAt: new Date() });
+      await updateJobRun(run.jobRunId, {
+        status: 'cancelled',
+        finishedAt: new Date(),
+      });
       await this.evaluationQueue.remove(run.jobRunId).catch(() => undefined);
     }
 

@@ -1,8 +1,9 @@
-import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { uuidv7 } from 'uuidv7';
 import { db } from '../client.js';
 import {
+  accounts,
   backtestEquityCurve,
   backtestMetrics,
   backtestOrderIntents,
@@ -225,15 +226,29 @@ export async function getBacktestRun(id: string) {
       parameterPayload: parameterConfig.payload,
       parameterConfigVersion: parameterConfig.version,
       parameterConfigHash: parameterConfig.payloadHash,
+      parameterConfigScopeKey: parameterConfig.scopeKey,
+      parameterConfigType: parameterConfig.configType,
       riskVersion: riskConfig.version,
       riskPayload: riskConfig.payload,
       riskHash: riskConfig.payloadHash,
+      riskScopeKey: riskConfig.scopeKey,
+      riskConfigType: riskConfig.configType,
       costVersion: costConfig.version,
       costPayload: costConfig.payload,
       costHash: costConfig.payloadHash,
+      costScopeKey: costConfig.scopeKey,
+      costConfigType: costConfig.configType,
       slippageVersion: slippageConfig.version,
       slippagePayload: slippageConfig.payload,
       slippageHash: slippageConfig.payloadHash,
+      slippageScopeKey: slippageConfig.scopeKey,
+      slippageConfigType: slippageConfig.configType,
+      jobRunId: sql<string | null>`(
+        select j.id from job_runs j
+        where j.payload->>'backtestRunId' = ${backtestRuns.id}::text
+        order by j.created_at desc
+        limit 1
+      )`,
     })
     .from(backtestRuns)
     .innerJoin(strategyVersions, eq(strategyVersions.id, backtestRuns.strategyVersionId))
@@ -529,6 +544,401 @@ export async function cancelBacktestRunByJobRunId(jobRunId: string) {
         eq(backtestRuns.id, backtestRunId),
         inArray(backtestRuns.status, [...BACKTEST_ACTIVE_STATUSES]),
       ),
+    )
+    .returning();
+  return row ?? null;
+}
+
+export interface BacktestRunFilters {
+  statuses?: readonly string[];
+  modes?: readonly string[];
+  strategyVersionId?: string;
+  fromDate?: string;
+  toDate?: string;
+}
+
+function backtestRunConditions(filters: BacktestRunFilters) {
+  const conditions = [];
+  if (filters.statuses && filters.statuses.length > 0) {
+    conditions.push(inArray(backtestRuns.status, [...filters.statuses]));
+  }
+  if (filters.modes && filters.modes.length > 0) {
+    conditions.push(inArray(backtestRuns.mode, [...filters.modes]));
+  }
+  if (filters.strategyVersionId) {
+    conditions.push(eq(backtestRuns.strategyVersionId, filters.strategyVersionId));
+  }
+  if (filters.fromDate) {
+    conditions.push(gte(backtestRuns.datasetFrom, filters.fromDate));
+  }
+  if (filters.toDate) {
+    conditions.push(lte(backtestRuns.datasetTo, filters.toDate));
+  }
+  return conditions.length > 0 ? and(...conditions) : undefined;
+}
+
+/** Active accounts for R4 runs; the R3 helper intentionally stays offline/research only. */
+export async function listActiveBacktestAccounts() {
+  return db
+    .select({ id: accounts.id, code: accounts.code, mode: accounts.mode })
+    .from(accounts)
+    .where(
+      and(
+        eq(accounts.isActive, true),
+        inArray(accounts.mode, ['offline', 'research', 'backtesting']),
+      ),
+    );
+}
+
+export async function findActiveBacktestRun(strategyVersionId: string) {
+  const rows = await db
+    .select()
+    .from(backtestRuns)
+    .where(
+      and(
+        eq(backtestRuns.strategyVersionId, strategyVersionId),
+        inArray(backtestRuns.status, [...BACKTEST_ACTIVE_STATUSES]),
+      ),
+    )
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+export async function listBacktestRuns(
+  filters: BacktestRunFilters & { limit: number; offset: number },
+) {
+  const where = backtestRunConditions(filters);
+  const windowsTotal = sql<number>`(
+    select count(*)::int from backtest_windows w
+    where w.backtest_run_id = ${backtestRuns.id}
+  )`;
+  const windowsCompleted = sql<number>`(
+    select count(*)::int from backtest_windows w
+    where w.backtest_run_id = ${backtestRuns.id} and w.status = 'completed'
+  )`;
+  const jobRunId = sql<string | null>`(
+    select j.id from job_runs j
+    where j.payload->>'backtestRunId' = ${backtestRuns.id}::text
+    order by j.created_at desc
+    limit 1
+  )`;
+
+  const [items, totalRows] = await Promise.all([
+    db
+      .select({
+        id: backtestRuns.id,
+        strategyId: strategies.id,
+        strategyVersionId: backtestRuns.strategyVersionId,
+        version: strategyVersions.version,
+        codeRef: strategyVersions.codeRef,
+        configurationVersionId: backtestRuns.configurationVersionId,
+        riskConfigurationVersionId: backtestRuns.riskConfigurationVersionId,
+        costModelConfigurationVersionId: backtestRuns.costModelConfigurationVersionId,
+        slippageModelConfigurationVersionId: backtestRuns.slippageModelConfigurationVersionId,
+        accountId: backtestRuns.accountId,
+        name: backtestRuns.name,
+        datasetFrom: backtestRuns.datasetFrom,
+        datasetTo: backtestRuns.datasetTo,
+        initialCapital: backtestRuns.initialCapital,
+        costModelVersion: backtestRuns.costModelVersion,
+        slippageModelVersion: backtestRuns.slippageModelVersion,
+        mode: backtestRuns.mode,
+        suiteVersion: backtestRuns.suiteVersion,
+        status: backtestRuns.status,
+        parameterHash: backtestRuns.parameterHash,
+        universe: backtestRuns.universe,
+        parameters: backtestRuns.parameters,
+        error: backtestRuns.error,
+        createdAt: backtestRuns.createdAt,
+        startedAt: backtestRuns.startedAt,
+        finishedAt: backtestRuns.finishedAt,
+        jobRunId,
+        windowsTotal,
+        windowsCompleted,
+      })
+      .from(backtestRuns)
+      .innerJoin(strategyVersions, eq(strategyVersions.id, backtestRuns.strategyVersionId))
+      .innerJoin(strategies, eq(strategies.id, strategyVersions.strategyId))
+      .where(where)
+      .orderBy(desc(backtestRuns.createdAt), desc(backtestRuns.id))
+      .limit(filters.limit)
+      .offset(filters.offset),
+    db
+      .select({ total: sql<number>`count(*)::int` })
+      .from(backtestRuns)
+      .innerJoin(strategyVersions, eq(strategyVersions.id, backtestRuns.strategyVersionId))
+      .innerJoin(strategies, eq(strategies.id, strategyVersions.strategyId))
+      .where(where),
+  ]);
+
+  return { items, total: totalRows[0]?.total ?? 0 };
+}
+
+export async function getBacktestRunSummary(filters: BacktestRunFilters = {}) {
+  const where = backtestRunConditions(filters);
+  const [row] = await db
+    .select({
+      total: sql<number>`count(*)::int`,
+      queued: sql<number>`count(*) filter (where ${backtestRuns.status} = 'queued')::int`,
+      running: sql<number>`count(*) filter (where ${backtestRuns.status} = 'running')::int`,
+      completed: sql<number>`count(*) filter (where ${backtestRuns.status} = 'completed')::int`,
+      failed: sql<number>`count(*) filter (where ${backtestRuns.status} = 'failed')::int`,
+      cancelled: sql<number>`count(*) filter (where ${backtestRuns.status} = 'cancelled')::int`,
+      single: sql<number>`count(*) filter (where ${backtestRuns.mode} = 'single')::int`,
+      suite: sql<number>`count(*) filter (where ${backtestRuns.mode} = 'suite')::int`,
+    })
+    .from(backtestRuns)
+    .innerJoin(strategyVersions, eq(strategyVersions.id, backtestRuns.strategyVersionId))
+    .innerJoin(strategies, eq(strategies.id, strategyVersions.strategyId))
+    .where(where);
+
+  return (
+    row ?? {
+      total: 0,
+      queued: 0,
+      running: 0,
+      completed: 0,
+      failed: 0,
+      cancelled: 0,
+      single: 0,
+      suite: 0,
+    }
+  );
+}
+
+/** Window rows plus the window-level metrics keyed map the detail tabs render. */
+export async function getBacktestWindowRowsWithMetrics(backtestRunId: string) {
+  const [windows, metrics] = await Promise.all([
+    getBacktestWindowRows(backtestRunId),
+    db
+      .select({
+        windowId: backtestMetrics.windowId,
+        metricKey: backtestMetrics.metricKey,
+        metricValue: backtestMetrics.metricValue,
+        metricUnit: backtestMetrics.metricUnit,
+        metricGroup: backtestMetrics.metricGroup,
+      })
+      .from(backtestMetrics)
+      .where(
+        and(eq(backtestMetrics.backtestRunId, backtestRunId), isNotNull(backtestMetrics.windowId)),
+      )
+      .orderBy(asc(backtestMetrics.metricGroup), asc(backtestMetrics.metricKey)),
+  ]);
+
+  const byWindow = new Map<string, typeof metrics>();
+  for (const metric of metrics) {
+    if (!metric.windowId) continue;
+    const list = byWindow.get(metric.windowId) ?? [];
+    list.push(metric);
+    byWindow.set(metric.windowId, list);
+  }
+
+  return windows.map((window) => ({
+    ...window,
+    metrics: byWindow.get(window.id) ?? [],
+  }));
+}
+
+export interface BacktestTradeFilters {
+  backtestRunId: string;
+  windowId?: string;
+  instrumentId?: string;
+  limit: number;
+  offset: number;
+}
+
+export async function listBacktestTrades(filters: BacktestTradeFilters) {
+  const conditions = [eq(backtestTrades.backtestRunId, filters.backtestRunId)];
+  if (filters.windowId) conditions.push(eq(backtestTrades.windowId, filters.windowId));
+  if (filters.instrumentId) {
+    conditions.push(eq(backtestTrades.instrumentId, filters.instrumentId));
+  }
+  const where = and(...conditions);
+
+  const [items, totalRows] = await Promise.all([
+    db
+      .select({
+        id: backtestTrades.id,
+        backtestRunId: backtestTrades.backtestRunId,
+        windowId: backtestTrades.windowId,
+        windowType: backtestWindows.windowType,
+        instrumentId: backtestTrades.instrumentId,
+        symbol: instruments.tradingSymbol,
+        direction: backtestTrades.direction,
+        entryAt: backtestTrades.entryAt,
+        exitAt: backtestTrades.exitAt,
+        quantity: backtestTrades.quantity,
+        entryPrice: backtestTrades.entryPrice,
+        exitPrice: backtestTrades.exitPrice,
+        grossPnl: backtestTrades.grossPnl,
+        costsTotal: backtestTrades.costsTotal,
+        costs: backtestTrades.costs,
+        entrySlippageTicks: backtestTrades.entrySlippageTicks,
+        exitSlippageTicks: backtestTrades.exitSlippageTicks,
+        initialStop: backtestTrades.initialStop,
+        target: backtestTrades.target,
+        exitReason: backtestTrades.exitReason,
+      })
+      .from(backtestTrades)
+      .innerJoin(backtestWindows, eq(backtestWindows.id, backtestTrades.windowId))
+      .innerJoin(instruments, eq(instruments.id, backtestTrades.instrumentId))
+      .where(where)
+      .orderBy(desc(backtestTrades.entryAt), asc(backtestTrades.id))
+      .limit(filters.limit)
+      .offset(filters.offset),
+    db
+      .select({ total: sql<number>`count(*)::int` })
+      .from(backtestTrades)
+      .where(where),
+  ]);
+
+  return { items, total: totalRows[0]?.total ?? 0 };
+}
+
+export interface BacktestIntentFilters {
+  backtestRunId: string;
+  windowId?: string;
+  status?: string;
+  intentType?: string;
+  limit: number;
+  offset: number;
+}
+
+export async function listBacktestOrderIntents(filters: BacktestIntentFilters) {
+  const conditions = [eq(backtestOrderIntents.backtestRunId, filters.backtestRunId)];
+  if (filters.windowId) conditions.push(eq(backtestOrderIntents.windowId, filters.windowId));
+  if (filters.status) conditions.push(eq(backtestOrderIntents.status, filters.status));
+  if (filters.intentType) {
+    conditions.push(eq(backtestOrderIntents.intentType, filters.intentType));
+  }
+  const where = and(...conditions);
+
+  const [items, totalRows] = await Promise.all([
+    db
+      .select({
+        id: backtestOrderIntents.id,
+        backtestRunId: backtestOrderIntents.backtestRunId,
+        windowId: backtestOrderIntents.windowId,
+        windowType: backtestWindows.windowType,
+        instrumentId: backtestOrderIntents.instrumentId,
+        symbol: instruments.tradingSymbol,
+        tradeId: backtestOrderIntents.tradeId,
+        intentType: backtestOrderIntents.intentType,
+        side: backtestOrderIntents.side,
+        requestedAt: backtestOrderIntents.requestedAt,
+        candleStart: backtestOrderIntents.candleStart,
+        limitPrice: backtestOrderIntents.limitPrice,
+        quantity: backtestOrderIntents.quantity,
+        status: backtestOrderIntents.status,
+        reasonCode: backtestOrderIntents.reasonCode,
+        resolvedAt: backtestOrderIntents.resolvedAt,
+        fillPrice: backtestOrderIntents.fillPrice,
+        slippageTicks: backtestOrderIntents.slippageTicks,
+        spreadTicks: backtestOrderIntents.spreadTicks,
+      })
+      .from(backtestOrderIntents)
+      .innerJoin(backtestWindows, eq(backtestWindows.id, backtestOrderIntents.windowId))
+      .innerJoin(instruments, eq(instruments.id, backtestOrderIntents.instrumentId))
+      .where(where)
+      .orderBy(desc(backtestOrderIntents.requestedAt), asc(backtestOrderIntents.id))
+      .limit(filters.limit)
+      .offset(filters.offset),
+    db
+      .select({ total: sql<number>`count(*)::int` })
+      .from(backtestOrderIntents)
+      .where(where),
+  ]);
+
+  return { items, total: totalRows[0]?.total ?? 0 };
+}
+
+export async function listBacktestEquityPoints(backtestRunId: string, windowId?: string) {
+  const conditions = [eq(backtestEquityCurve.backtestRunId, backtestRunId)];
+  if (windowId) conditions.push(eq(backtestEquityCurve.windowId, windowId));
+
+  return db
+    .select({
+      windowId: backtestEquityCurve.windowId,
+      curveDate: backtestEquityCurve.curveDate,
+      equity: backtestEquityCurve.equity,
+      cash: backtestEquityCurve.cash,
+      openPnl: backtestEquityCurve.openPnl,
+      drawdownPct: backtestEquityCurve.drawdownPct,
+      exposure: backtestEquityCurve.exposure,
+    })
+    .from(backtestEquityCurve)
+    .where(and(...conditions))
+    .orderBy(asc(backtestEquityCurve.windowId), asc(backtestEquityCurve.curveDate));
+}
+
+/** Run-level metrics use a null window; a window id returns that window's rows. */
+export async function listBacktestMetrics(backtestRunId: string, windowId: string | null) {
+  return db
+    .select({
+      windowId: backtestMetrics.windowId,
+      metricKey: backtestMetrics.metricKey,
+      metricValue: backtestMetrics.metricValue,
+      metricUnit: backtestMetrics.metricUnit,
+      metricGroup: backtestMetrics.metricGroup,
+    })
+    .from(backtestMetrics)
+    .where(
+      and(
+        eq(backtestMetrics.backtestRunId, backtestRunId),
+        windowId === null
+          ? isNull(backtestMetrics.windowId)
+          : eq(backtestMetrics.windowId, windowId),
+      ),
+    )
+    .orderBy(asc(backtestMetrics.metricGroup), asc(backtestMetrics.metricKey));
+}
+
+export async function listBacktestPromotionReviews(backtestRunId: string) {
+  return db
+    .select()
+    .from(strategyPromotionReviews)
+    .where(eq(strategyPromotionReviews.backtestRunId, backtestRunId))
+    .orderBy(asc(strategyPromotionReviews.createdAt));
+}
+
+export async function getBacktestPromotionReview(backtestRunId: string, reviewId: string) {
+  const [row] = await db
+    .select()
+    .from(strategyPromotionReviews)
+    .where(
+      and(
+        eq(strategyPromotionReviews.id, reviewId),
+        eq(strategyPromotionReviews.backtestRunId, backtestRunId),
+      ),
+    )
+    .limit(1);
+  return row ?? null;
+}
+
+export async function updateBacktestPromotionReview(
+  reviewId: string,
+  values: {
+    status: string;
+    notes: string | null;
+    results: Record<string, unknown>;
+    reviewedBy: string;
+    reviewedAt: Date;
+  },
+) {
+  const [row] = await db
+    .update(strategyPromotionReviews)
+    .set(values)
+    .where(eq(strategyPromotionReviews.id, reviewId))
+    .returning();
+  return row ?? null;
+}
+
+export async function cancelBacktestRun(id: string) {
+  const [row] = await db
+    .update(backtestRuns)
+    .set({ status: 'cancelled', finishedAt: new Date() })
+    .where(
+      and(eq(backtestRuns.id, id), inArray(backtestRuns.status, [...BACKTEST_ACTIVE_STATUSES])),
     )
     .returning();
   return row ?? null;

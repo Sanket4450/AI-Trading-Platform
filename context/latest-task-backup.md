@@ -1,6 +1,6 @@
 ## Implementation Plan
 
-Task: Implement complete Phases 4 from the plan
+Task: Implement complete Phases 5 & 6 from the plan
 
 ### Description
 

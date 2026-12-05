@@ -31,6 +31,7 @@ const navigation = [
   { href: '/instruments', label: 'Instruments', icon: LineChart },
   { href: '/issues', label: 'Issues', icon: CircleAlert },
   { href: '/strategies', label: 'Strategies', icon: FlaskConical },
+  { href: '/backtests', label: 'Backtests', icon: LineChart },
   { href: '/jobs', label: 'Jobs', icon: Activity },
   { href: '/api-calls', label: 'API calls', icon: Cable },
   { href: '/audit', label: 'Audit', icon: ScrollText },

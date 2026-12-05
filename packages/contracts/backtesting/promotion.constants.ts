@@ -1,6 +1,7 @@
 import type {
   PromotionGateKey,
   PromotionGateStatus,
+  PromotionReviewStatus,
   PromotionReviewType,
   PromotionThresholds,
 } from './promotion.types.js';
@@ -28,6 +29,20 @@ export const PROMOTION_GATE_STATUSES = [
   'blocked',
   'not_evaluated',
 ] as const satisfies readonly PromotionGateStatus[];
+
+export const PROMOTION_REVIEW_STATUSES = [
+  'draft',
+  'passed',
+  'failed',
+  'waived',
+] as const satisfies readonly PromotionReviewStatus[];
+
+/** The statuses an admin may confirm; `draft` is worker-only. */
+export const PROMOTION_CONFIRMATION_STATUSES = [
+  'passed',
+  'failed',
+  'waived',
+] as const satisfies readonly PromotionReviewStatus[];
 
 export interface PromotionGateDefinition {
   readonly key: PromotionGateKey;

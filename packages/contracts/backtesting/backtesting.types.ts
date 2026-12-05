@@ -3,7 +3,7 @@
  * a queue or a framework.
  */
 
-import type { BacktestMetricValues } from './metrics.types.js';
+import type { BacktestMetricRow, BacktestMetricValues } from './metrics.types.js';
 import type {
   HoldoutUsage,
   PromotionGateKey,
@@ -15,18 +15,8 @@ import type {
 export type BacktestRunMode = 'single' | 'suite';
 export type BacktestRunStatus = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled';
 export type BacktestWindowType =
-  | 'development'
-  | 'validation'
-  | 'holdout'
-  | 'walk_forward'
-  | 'stress'
-  | 'custom';
-export type BacktestWindowStatus =
-  | 'queued'
-  | 'running'
-  | 'completed'
-  | 'failed'
-  | 'skipped';
+  'development' | 'validation' | 'holdout' | 'walk_forward' | 'stress' | 'custom';
+export type BacktestWindowStatus = 'queued' | 'running' | 'completed' | 'failed' | 'skipped';
 
 export type BacktestUniverseBasis = 'current_constituents';
 export type BacktestTickSizeBasis = 'current';
@@ -121,6 +111,7 @@ export interface BacktestOrderIntent {
   readonly id: string;
   readonly backtestRunId: string;
   readonly windowId: string;
+  readonly windowType: BacktestWindowType;
   readonly instrumentId: string;
   readonly symbol: string;
   readonly tradeId: string | null;
@@ -142,8 +133,10 @@ export interface BacktestTrade {
   readonly id: string;
   readonly backtestRunId: string;
   readonly windowId: string;
+  readonly windowType: BacktestWindowType;
   readonly instrumentId: string;
   readonly symbol: string;
+  readonly direction: 'long' | 'short';
   readonly entryAt: string;
   readonly exitAt: string;
   readonly quantity: number;
@@ -151,6 +144,9 @@ export interface BacktestTrade {
   readonly exitPrice: number;
   readonly grossPnl: number;
   readonly costsTotal: number;
+  readonly costs: Record<string, unknown>;
+  readonly entrySlippageTicks: number | null;
+  readonly exitSlippageTicks: number | null;
   readonly initialStop: number | null;
   readonly target: number | null;
   readonly exitReason: string;
@@ -183,6 +179,7 @@ export interface BacktestRunSummary {
 /** List/detail row. Decimal database columns are strings, matching the existing API. */
 export interface BacktestRun {
   readonly id: string;
+  readonly strategyId: string;
   readonly strategyVersionId: string;
   readonly version: number;
   readonly codeRef: string;
@@ -207,8 +204,24 @@ export interface BacktestRun {
   readonly createdAt: string;
   readonly startedAt: string | null;
   readonly finishedAt: string | null;
+  readonly jobRunId: string | null;
   readonly windowsTotal?: number;
   readonly windowsCompleted?: number;
+}
+
+export interface BacktestConfigurationSnapshot {
+  readonly configurationVersionId: string;
+  readonly configType: string;
+  readonly scopeKey: string;
+  readonly version: number;
+  readonly payloadHash: string;
+}
+
+export interface BacktestRunConfigurations {
+  readonly parameters: BacktestConfigurationSnapshot;
+  readonly risk: BacktestConfigurationSnapshot | null;
+  readonly cost: BacktestConfigurationSnapshot | null;
+  readonly slippage: BacktestConfigurationSnapshot | null;
 }
 
 export interface BacktestWindow {
@@ -234,6 +247,7 @@ export interface BacktestRunDetail extends BacktestRun {
   readonly riskVersion: number | null;
   readonly costModelConfigVersion: number | null;
   readonly slippageModelConfigVersion: number | null;
+  readonly configurations: BacktestRunConfigurations;
   readonly universeSnapshot: BacktestUniverseSnapshot | null;
   readonly windows: readonly BacktestWindow[];
   readonly summaryMetrics: BacktestMetricValues;
@@ -287,3 +301,9 @@ export interface BacktestHoldoutUsage extends HoldoutUsage {
   readonly strategyVersionId: string;
 }
 
+/** `GET /backtests/:id/metrics`: run-level when `windowId` is null, otherwise one window. */
+export interface BacktestMetricsResponse {
+  readonly windowId: string | null;
+  readonly metrics: BacktestMetricValues;
+  readonly rows: readonly BacktestMetricRow[];
+}

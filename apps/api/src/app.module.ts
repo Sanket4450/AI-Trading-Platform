@@ -8,6 +8,7 @@ import { AccountsModule } from './modules/accounts/accounts.module.js';
 import { ApiCallsModule } from './modules/api-calls/api-calls.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
+import { BacktestsModule } from './modules/backtests/backtests.module.js';
 import { ConfigurationModule } from './modules/configuration/configuration.module.js';
 import { InstrumentsModule } from './modules/instruments/instruments.module.js';
 import { IssuesModule } from './modules/issues/issues.module.js';
@@ -45,6 +46,7 @@ import { SystemControlModule } from './modules/system-control/system-control.mod
     IssuesModule,
     ApiCallsModule,
     StrategiesModule,
+    BacktestsModule,
     ConfigurationModule,
     JobsModule,
     AuditModule,

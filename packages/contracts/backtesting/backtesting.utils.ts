@@ -6,6 +6,8 @@ import {
   TERMINAL_BACKTEST_RUN_STATUSES,
   TERMINAL_BACKTEST_WINDOW_STATUSES,
 } from './backtesting.constants.js';
+import { BACKTEST_METRIC_DEFINITIONS } from './metrics.constants.js';
+import { formatFraction, formatMoney, formatNumber } from '../format/format.utils.js';
 import type {
   BacktestRunMode,
   BacktestRunStatus,
@@ -35,6 +37,41 @@ export function isTerminalBacktestRunStatus(status: BacktestRunStatus): boolean 
 
 export function isTerminalBacktestWindowStatus(status: BacktestWindowStatus): boolean {
   return (TERMINAL_BACKTEST_WINDOW_STATUSES as readonly string[]).includes(status);
+}
+
+/** Deterministic server-side name for a run created without one. */
+export function deriveBacktestRunName(input: {
+  strategyCode: string;
+  mode: BacktestRunMode;
+  fromDate: string;
+  toDate: string;
+}): string {
+  return `${input.strategyCode} ${input.mode} · ${input.fromDate} → ${input.toDate}`;
+}
+
+/** Operator label for a stored metric key, falling back to the raw key. */
+export function backtestMetricLabel(key: string): string {
+  return BACKTEST_METRIC_DEFINITIONS.find((definition) => definition.key === key)?.label ?? key;
+}
+
+/** Catalog unit for a stored metric key; `count` when the key is unknown. */
+export function backtestMetricUnit(key: string): string {
+  return BACKTEST_METRIC_DEFINITIONS.find((definition) => definition.key === key)?.unit ?? 'count';
+}
+
+/** Formats a stored metric with its catalog unit. Missing values are never invented. */
+export function formatBacktestMetricValue(
+  value: number | string | null | undefined,
+  unit: string | null | undefined,
+): string {
+  if (value === null || value === undefined || value === '') return '—';
+  const number = Number(value);
+  if (!Number.isFinite(number)) return String(value);
+  if (unit === 'currency') return formatMoney(number);
+  if (unit === 'ratio') return formatFraction(number);
+  if (unit === 'days') return `${formatNumber(number)} d`;
+  if (unit === 'minutes') return `${formatNumber(number)} min`;
+  return formatNumber(number);
 }
 
 /** A run is completable only when every window is completed or skipped. */

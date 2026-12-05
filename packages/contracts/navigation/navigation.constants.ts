@@ -13,6 +13,7 @@ export const ORIGIN_PATHS = new Set([
   '/instruments',
   '/issues',
   '/strategies',
+  '/backtests',
   '/jobs',
   '/api-calls',
   '/audit',
@@ -22,8 +23,7 @@ export const ORIGIN_PATHS = new Set([
 export const ROUTES: Record<string, RouteMeta> = {
   '/': {
     title: 'Overview',
-    description:
-      'Trading mode, system health, data coverage and recent activity at a glance.',
+    description: 'Trading mode, system health, data coverage and recent activity at a glance.',
   },
   '/accounts': {
     title: 'Accounts',
@@ -31,8 +31,7 @@ export const ROUTES: Record<string, RouteMeta> = {
   },
   '/instruments': {
     title: 'Instruments',
-    description:
-      'Browse the instruments marked for data sync and download missing history.',
+    description: 'Browse the instruments marked for data sync and download missing history.',
   },
   '/issues': {
     title: 'Issues',
@@ -43,6 +42,11 @@ export const ROUTES: Record<string, RouteMeta> = {
     title: 'Strategies',
     description:
       'Registered strategies with their versions, parameter bindings and activation state.',
+  },
+  '/backtests': {
+    title: 'Backtests',
+    description:
+      'Simulated R4 research runs with pinned costs, fills, equity, metrics and promotion gates.',
   },
   '/jobs': {
     title: 'Jobs',
@@ -103,8 +107,15 @@ export const DETAIL_ROUTES: Array<{ prefix: string; meta: RouteMeta }> = [
     prefix: '/strategies/',
     meta: {
       title: 'Strategy',
+      description: 'Versions, parameter bindings and activation state for this strategy.',
+    },
+  },
+  {
+    prefix: '/backtests/',
+    meta: {
+      title: 'Backtest',
       description:
-        'Versions, parameter bindings and activation state for this strategy.',
+        'Pinned inputs, windows, equity, trades, intents and promotion reviews for this simulated run.',
     },
   },
   {
